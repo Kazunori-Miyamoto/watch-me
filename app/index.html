@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>watch-me | 僕専用の見守り</title>
+<style>
+:root{--bg:#101014;--card:#1b1b22;--line:#2c2c38;--txt:#f2f2f5;--sub:#a7a7b5;--acc:#ffb84d;--acc2:#6ee7a0;--danger:#ff6b6b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);font-family:-apple-system,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif}
+button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;cursor:pointer}
+button.primary{background:var(--acc);color:#221a08;border-color:var(--acc);font-weight:700}
+button.big{width:100%;padding:18px;font-size:1.15rem;border-radius:16px}
+button.danger{background:var(--danger);border-color:var(--danger);color:#2a0808;font-weight:700}
+button:disabled{opacity:.45}
+input,select{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px}
+.view{display:none;padding:16px;max-width:640px;margin:0 auto}
+.view.active{display:block}
+h1{font-size:1.3rem;margin:8px 0 4px}
+h2{font-size:1.05rem;margin:20px 0 8px}
+.sub{color:var(--sub);font-size:.85rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:0 0 auto}
+.grow{flex:1 1 auto}
+.stat{font-size:2rem;font-weight:700}
+.chip{border:1px solid var(--line);border-radius:999px;padding:8px 14px;background:var(--card)}
+.chip.sel{background:var(--acc);color:#221a08;border-color:var(--acc);font-weight:700}
+.badge{display:inline-block;font-size:.72rem;color:var(--sub);border:1px solid var(--line);border-radius:999px;padding:3px 9px}
+.privacy{position:sticky;top:0;z-index:5;background:rgba(16,16,20,.92);font-size:.75rem;color:var(--sub);padding:8px 16px;border-bottom:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.seg{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:.9rem}
+.seg .tm{color:var(--acc);white-space:nowrap;font-variant-numeric:tabular-nums}
+.conf-high{color:var(--acc2)}.conf-mid{color:var(--acc)}.conf-low{color:var(--sub)}
+video.preview{width:100%;border-radius:12px;background:#000}
+canvas.zoneCanvas{width:100%;border-radius:12px;background:#222;touch-action:none}
+.toggle{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:20;padding:20px;text-align:center}
+.modal.active{display:flex}
+#eyeStage{width:min(92vw,560px);height:min(52vh,340px);display:flex;align-items:center;justify-content:center}
+#remain{font-size:2.6rem;font-weight:700;font-variant-numeric:tabular-nums}
+.progress{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:10px 0}
+.progress>div{height:100%;background:var(--acc);width:0%}
+.small{font-size:.8rem;color:var(--sub)}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+<div class="privacy">📷 端末内で処理中・送信なし（映像は保存されません）<span id="engineState" class="badge" style="margin-left:8px">検出: 未起動</span></div>
+
+<!-- ホーム -->
+<section id="view-home" class="view active">
+  <h1>👀 watch-me</h1>
+  <div class="sub">僕専用の見守り。まず目と一緒に25分。</div>
+  <div class="card">
+    <div class="row">
+      <div class="grow"><div class="sub">今日の集中</div><div class="stat"><span id="todayMin">0</span><span style="font-size:1rem"> 分</span></div></div>
+      <div class="grow"><div class="sub">連続日数</div><div class="stat"><span id="streak">0</span><span style="font-size:1rem"> 日</span></div></div>
+      <div class="grow"><div class="sub">今日の回数</div><div class="stat"><span id="todayCount">0</span><span style="font-size:1rem"> 回</span></div></div>
+    </div>
+    <div id="calibState" class="small" style="margin-top:8px"></div>
+  </div>
+  <button class="primary big" id="btnStartFocus">▶ 集中をはじめる（25分）</button>
+  <div style="height:10px"></div>
+  <button class="big" id="btnStartStopwatch">⏱ ストップウォッチではじめる</button>
+  <h2>生活観察（モードB）</h2>
+  <button class="big" id="btnStartObserve">🏠 観察をはじめる</button>
+  <div class="row" style="margin-top:8px">
+    <button id="btnZones" class="grow">🗺 ゾーン設定</button>
+    <button id="btnLifelog" class="grow">📅 生活ログ</button>
+  </div>
+  <h2>その他</h2>
+  <div class="row">
+    <button id="btnHistory" class="grow">📖 履歴</button>
+    <button id="btnCalib" class="grow">🧍 姿勢キャリブレーション</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button id="btnSpike" class="grow">🧪 カメラ実験（Step 0）</button>
+    <button id="btnSettings" class="grow">⚙ 設定</button>
+  </div>
+</section>
+
+<!-- 集中中 -->
+<section id="view-focus" class="view">
+  <div id="eyeStage"></div>
+  <div style="text-align:center">
+    <div id="remain">25:00</div>
+    <div class="sub" id="focusState">見守り中</div>
+    <div class="progress"><div id="focusProg"></div></div>
+    <div class="row" style="justify-content:center">
+      <button id="btnPause">⏸ 一時停止</button>
+      <button id="btnQuit">■ やめる</button>
+    </div>
+    <div class="small" id="sampleInfo" style="margin-top:10px"></div>
+  </div>
+</section>
+
+<!-- 結果 -->
+<div id="modal-result" class="modal">
+  <div style="font-size:3rem">😊</div>
+  <h1 id="resultTitle">おつかれさま</h1>
+  <div class="sub" id="resultDetail"></div>
+  <div style="height:14px"></div>
+  <div>見守られ感があった？</div>
+  <div class="row" style="justify-content:center;margin:8px 0" id="watchedChips">
+    <button class="chip" data-v="0">なし</button><button class="chip" data-v="1">少し</button><button class="chip" data-v="2">はっきり</button>
+  </div>
+  <div>目はうるさかった？</div>
+  <div class="row" style="justify-content:center;margin:8px 0" id="noisyChips">
+    <button class="chip" data-v="0">気にならない</button><button class="chip" data-v="1">少し</button><button class="chip" data-v="2">無理</button>
+  </div>
+  <div>科目タグ（任意）</div>
+  <div class="row" style="justify-content:center;margin:8px 0" id="tagChips"></div>
+  <button class="primary big" id="btnSaveResult" style="max-width:420px">保存する</button>
+</div>
+
+<!-- 履歴 -->
+<section id="view-history" class="view">
+  <button data-nav="home">← 戻る</button>
+  <h1>📖 履歴</h1>
+  <div class="card"><h2 style="margin-top:0">直近7日</h2><div id="weekSummary"></div></div>
+  <div class="card"><h2 style="margin-top:0">セッション</h2><div id="sessionList"></div></div>
+</section>
+
+<!-- 生活ログ -->
+<section id="view-lifelog" class="view">
+  <button data-nav="home">← 戻る</button>
+  <h1>📅 生活ログ</h1>
+  <div class="row"><input type="date" id="lifelogDate"><button id="btnLifelogShow">表示</button></div>
+  <div class="card" id="lifelogSummary"></div>
+  <div class="card" id="lifelogBody">記録がありません</div>
+</section>
+
+<!-- 観察中 -->
+<section id="view-observe" class="view">
+  <div style="text-align:center;padding-top:6vh">
+    <div class="sub">🏠 生活観察中（映像は保存されません）</div>
+    <div id="obsClock" style="font-size:3.4rem;font-weight:700;font-variant-numeric:tabular-nums">--:--</div>
+    <div class="sub" id="obsElapsed">経過 0分</div>
+    <div class="card" style="text-align:left">
+      <div>直近の判定: <b id="obsLast">—</b></div>
+      <div class="small" id="obsCount"></div>
+    </div>
+    <button class="danger big" id="btnStopObserve">■ 観察を止める</button>
+  </div>
+</section>
+
+<!-- ゾーン設定 -->
+<section id="view-zones" class="view">
+  <button data-nav="home">← 戻る</button>
+  <h1>🗺 ゾーン設定</h1>
+  <div class="sub">外カメラで部屋を写し、場所（机・ベッド等）を指で囲んで名前を付けます。映像はこの画面の設定だけに使い、保存しません。</div>
+  <div style="height:10px"></div>
+  <button class="primary" id="btnZoneCam">📷 カメラで部屋を写す</button>
+  <div style="height:10px"></div>
+  <canvas id="zoneCanvas" class="zoneCanvas" width="640" height="480"></canvas>
+  <div class="row" style="margin-top:8px">
+    <input id="zoneName" placeholder="ゾーン名（例: 机）" class="grow">
+    <button id="btnZoneAdd">＋ この範囲で追加</button>
+  </div>
+  <div id="zoneList" style="margin-top:10px"></div>
+  <div class="row" style="margin-top:10px">
+    <button class="primary grow" id="btnZoneSave">保存する</button>
+    <button id="btnZoneClear" class="grow">全部消す</button>
+  </div>
+</section>
+
+<!-- キャリブレーション -->
+<section id="view-calib" class="view">
+  <button data-nav="home">← 戻る</button>
+  <h1>🧍 姿勢キャリブレーション</h1>
+  <div class="sub">スマホを机に置き、ふだんの良い姿勢で座ってください。10秒ほど測って、あなたの基準姿勢を覚えます（端末内にだけ保存）。</div>
+  <video id="calibVideo" class="preview" autoplay playsinline muted style="margin-top:10px"></video>
+  <div class="card" id="calibStatus">まだ測っていません</div>
+  <button class="primary big" id="btnCalibStart">測定をはじめる</button>
+</section>
+
+<!-- 実験 -->
+<section id="view-spike" class="view">
+  <button data-nav="home">← 戻る</button>
+  <h1>🧪 カメラ再起動スパイク（Step 0）</h1>
+  <div class="sub">「5秒ごとにカメラを止めて取り直す」方式がこの端末で成立するか、100回繰り返して実測します。数分かかります。スマホを机に置いてから始めてください。</div>
+  <div class="card" id="spikeStatus">未実施</div>
+  <button class="primary big" id="btnSpikeStart">100回測定をはじめる</button>
+</section>
+
+<!-- 設定 -->
+<section id="view-settings" class="view">
+  <button data-nav="home">← 戻る</button>
+  <h1>⚙ 設定</h1>
+  <div class="card">
+    <div class="toggle"><span>目のスタイル</span>
+      <select id="setEyeStyle"><option value="realistic">リアル寄り（白目＋瞳）</option><option value="abstract">抽象寄り（ドット）</option></select></div>
+    <div class="toggle"><span>終了時の音</span><input type="checkbox" id="setSound"></div>
+    <div class="toggle"><span>終了時のバイブ</span><input type="checkbox" id="setVibrate"></div>
+    <div class="toggle"><span>夜間モード（音なしを既定に）</span><input type="checkbox" id="setNight"></div>
+    <div class="toggle"><span>ベースライン（検出OFF・目なし）</span><input type="checkbox" id="setBaseline"></div>
+    <div class="toggle"><span>カメラを常時つないだままにする（再起動が重い端末用）</span><input type="checkbox" id="setKeepTrack"></div>
+    <div class="toggle"><span>集中のサンプリング間隔（秒）</span><input type="number" id="setInterval" min="3" max="30" style="width:70px"></div>
+    <div class="toggle"><span>生活観察の間隔（秒）</span><input type="number" id="setLifeInterval" min="20" max="300" step="10" style="width:70px"></div>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">データ</h2>
+    <div class="row">
+      <button id="btnExport" class="grow">⬇ JSONを書き出す</button>
+      <button id="btnWipe" class="grow">🗑 全データを削除</button>
+    </div>
+    <div class="small" style="margin-top:8px">書き出したJSONをClaudeに渡すと、privateな記録用リポジトリに保存します。</div>
+  </div>
+</section>
+
+<video id="workVideo" autoplay playsinline muted style="position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;bottom:0"></video>
+
+<script>
+"use strict";
+/* ========= データ層 ========= */
+const LS={settings:"wm.settings.v1",calib:"wm.calibration.v1",zones:"wm.zones.v1",sessions:"wm.sessions.v1",daily:"wm.daily.v1",lifelog:"wm.lifelog.v1"};
+const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){alert("保存できませんでした（容量不足の可能性）")}};
+let settings=Object.assign({eyeStyle:"realistic",sound:true,vibrate:true,nightQuiet:false,baseline:false,keepTrack:false,sampleIntervalSec:5,lifelogIntervalSec:60,handModule:false,tags:["FP","イタリア語","読書","仕事"]},load(LS.settings,{}));
+let calibration=load(LS.calib,null);
+let zones=load(LS.zones,[]);
+let sessions=load(LS.sessions,[]);
+let lifelog=load(LS.lifelog,{}); // {date: [segments]}
+const $=id=>document.getElementById(id);
+const todayStr=(d=new Date())=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const fmtClock=s=>String(Math.floor(s/60)).padStart(2,"0")+":"+String(Math.floor(s%60)).padStart(2,"0");
+
+/* ========= 画面遷移 ========= */
+function show(name){document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));$("view-"+name).classList.add("active");window.scrollTo(0,0);
+  if(name==="home")renderHome(); if(name==="history")renderHistory(); if(name==="settings")renderSettings(); if(name==="zones")drawZones();}
+document.querySelectorAll("[data-nav]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.nav)));
+
+/* ========= 目 ========= */
+const eye={tx:0,ty:0,x:0,y:0,lid:1,blinkT:0,nextBlink:2000+Math.random()*3000,nextSac:1200,sleepy:0,raf:null,lastTs:0};
+function eyeSVG(){
+  if(settings.eyeStyle==="abstract"){
+    return `<svg viewBox="0 0 320 160" width="100%" height="100%">
+      ${[80,240].map(cx=>`<g>
+        <circle cx="${cx}" cy="80" r="52" fill="#23232e" stroke="#3a3a4c" stroke-width="3"/>
+        <circle class="pupil" data-cx="${cx}" cx="${cx}" cy="80" r="17" fill="#f2f2f5"/>
+      </g>`).join("")}
+      <g class="lids"></g></svg>`;
+  }
+  return `<svg viewBox="0 0 320 160" width="100%" height="100%">
+    ${[80,240].map(cx=>`<g>
+      <defs><clipPath id="clip${cx}"><ellipse cx="${cx}" cy="80" rx="56" ry="40"/></clipPath></defs>
+      <ellipse cx="${cx}" cy="80" rx="56" ry="40" fill="#fff"/>
+      <g clip-path="url(#clip${cx})">
+        <circle class="iris" data-cx="${cx}" cx="${cx}" cy="80" r="21" fill="#b5762a"/>
+        <circle class="pupil" data-cx="${cx}" cx="${cx}" cy="80" r="10" fill="#14100a"/>
+        <circle class="hl" data-cx="${cx}" cx="${cx+6}" cy="72" r="4" fill="#fff" opacity=".9"/>
+        <rect class="lid" data-cx="${cx}" x="${cx-58}" y="36" width="116" height="0" fill="#101014"/>
+      </g>
+      <ellipse cx="${cx}" cy="80" rx="56" ry="40" fill="none" stroke="#3a3a4c" stroke-width="3"/>
+    </g>`).join("")}</svg>`;
+}
+function renderEye(){$("eyeStage").innerHTML=eyeSVG();}
+function eyeLoop(ts){
+  if(!eye.raf)return;
+  const dt=Math.min(50,ts-(eye.lastTs||ts));eye.lastTs=ts;
+  // 視線平滑化（移動平均＋速度制限）
+  const dx=eye.tx-eye.x,dy=eye.ty-eye.y,d=Math.hypot(dx,dy),maxStep=dt*0.09;
+  if(d>0.01){const s=Math.min(1,(maxStep/Math.max(d,0.001)))*0.5+0.12;eye.x+=dx*Math.min(1,s+0.1);eye.y+=dy*Math.min(1,s+0.1);}
+  // まばたき
+  eye.nextBlink-=dt;
+  let lidTarget=1-eye.sleepy*0.75;
+  if(eye.nextBlink<=0){eye.blinkT=240;eye.nextBlink=2600+Math.random()*3400-(eye.sleepy*900);}
+  if(eye.blinkT>0){eye.blinkT-=dt;const p=1-Math.abs(eye.blinkT-120)/120;lidTarget*= (1-Math.max(0,p));}
+  eye.lid+=(lidTarget-eye.lid)*0.45;
+  // サッカード（狙いがない時の微小な動き）
+  eye.nextSac-=dt; if(eye.nextSac<=0 && !eye.hasTarget){eye.tx=(Math.random()*36-18);eye.ty=(Math.random()*16-8);eye.nextSac=900+Math.random()*1400;}
+  const stage=$("eyeStage");
+  stage.querySelectorAll(".pupil,.iris,.hl").forEach(el=>{const cx=+el.dataset.cx;el.setAttribute("cx",cx+eye.x);el.setAttribute("cy",80+eye.y);});
+  stage.querySelectorAll(".lid").forEach(el=>{el.setAttribute("height",String((1-eye.lid)*46));});
+  if(settings.eyeStyle==="abstract"){stage.querySelectorAll(".pupil").forEach(el=>{el.setAttribute("opacity",String(0.25+eye.lid*0.75));});}
+  eye.raf=requestAnimationFrame(eyeLoop);
+}
+function eyeStart(){renderEye();eye.raf=requestAnimationFrame(eyeLoop);}
+function eyeStop(){if(eye.raf)cancelAnimationFrame(eye.raf);eye.raf=null;}
+
+/* ========= 推論エンジン（MediaPipe Tasks Vision / CDNからモデル取得・映像は端末外に出ない） ========= */
+const MP_VER="0.10.14";
+const MP_BASE=`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}`;
+const FACE_MODEL="https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+const POSE_MODEL="https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+let mpVision=null,faceLM=null,poseLM=null,engineError=null;
+async function engineInit(){
+  if(faceLM&&poseLM)return true;
+  if(engineError)return false;
+  try{
+    $("engineState").textContent="検出: 読込中…";
+    mpVision=await import(MP_BASE+"/vision_bundle.mjs");
+    const fileset=await mpVision.FilesetResolver.forVisionTasks(MP_BASE+"/wasm");
+    faceLM=await mpVision.FaceLandmarker.createFromOptions(fileset,{baseOptions:{modelAssetPath:FACE_MODEL},runningMode:"IMAGE",numFaces:3});
+    poseLM=await mpVision.PoseLandmarker.createFromOptions(fileset,{baseOptions:{modelAssetPath:POSE_MODEL},runningMode:"IMAGE",numPoses:5});
+    $("engineState").textContent="検出: OK";
+    return true;
+  }catch(e){engineError=e;$("engineState").textContent="検出: 利用不可（目のみモード）";console.warn(e);return false;}
+}
+/* カメラ */
+const workVideo=$("workVideo");
+let keptStream=null;
+async function camStart(facing){
+  if(settings.keepTrack&&keptStream&&keptStream.active){workVideo.srcObject=keptStream;
+    const tr=keptStream.getVideoTracks()[0];if(tr&&tr.getSettings().facingMode!==facing){/* 向き違いは取り直す */}else{await waitVideo();return keptStream;}}
+  const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:640},height:{ideal:480}},audio:false});
+  workVideo.srcObject=stream;await waitVideo();
+  if(settings.keepTrack)keptStream=stream;
+  return stream;
+}
+function waitVideo(){return new Promise(res=>{if(workVideo.readyState>=2)return res();workVideo.onloadeddata=()=>res();setTimeout(res,1200);});}
+function camStop(stream){
+  if(settings.keepTrack&&keptStream)return; // 常時維持モードでは止めない
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  if(workVideo.srcObject&&workVideo.srcObject!==keptStream)workVideo.srcObject=null;
+}
+function grabFrame(){
+  const c=document.createElement("canvas");c.width=workVideo.videoWidth||640;c.height=workVideo.videoHeight||480;
+  c.getContext("2d").drawImage(workVideo,0,0,c.width,c.height);return c;
+}
+/* 1サンプル取る: {ok, present, face:{cx,cy,w}|null, head:{x,y}|null, posture, persons, hip:{x,y}|null, motion} */
+let prevHip=null;
+async function takeSample(facing){
+  const t0=performance.now();
+  let stream=null;
+  try{
+    stream=await camStart(facing);
+    await new Promise(r=>setTimeout(r,550)); // 露出安定待ち（最初のフレームは捨てる）
+    grabFrame();
+    const frame=grabFrame();
+    const ready=await engineInit();
+    if(!ready)return{ok:false,reason:"engine"};
+    const fr=faceLM.detect(frame);
+    const pr=poseLM.detect(frame);
+    const faces=(fr.faceLandmarks||[]);
+    let face=null;
+    if(faces.length){const lm=faces[0];let xs=lm.map(p=>p.x);const w=Math.max(...xs)-Math.min(...xs);
+      face={cx:lm[1].x,cy:lm[1].y,w};}
+    const poses=(pr.landmarks||[]);
+    let head=null,hip=null,posture="unknown",persons=poses.length,hands=false;
+    if(poses.length){
+      const p=poses[0];
+      const vis=i=>!p[i]||p[i].visibility===undefined||p[i].visibility>0.4;
+      if(vis(7)||vis(8))head={x:(p[7].x+p[8].x)/2,y:(p[7].y+p[8].y)/2};
+      if(p[23]&&p[24])hip={x:(p[23].x+p[24].x)/2,y:(p[23].y+p[24].y)/2};
+      hands=(vis(15)&&p[15].y<0.98)||(vis(16)&&p[16].y<0.98);
+      posture=classifyPosture(p,face,facing);
+    }
+    let motion=null;
+    if(hip&&prevHip)motion=Math.hypot(hip.x-prevHip.x,hip.y-prevHip.y);
+    if(hip)prevHip=hip;
+    const present=!!face||!!head;
+    return{ok:true,present,face,head,posture,persons,hip,hands,motion,ms:Math.round(performance.now()-t0)};
+  }catch(e){console.warn(e);return{ok:false,reason:String(e&&e.message||e)};}
+  finally{camStop(stream);}
+}
+/* 姿勢分類: モードAはキャリブレーション相対、モードBは絶対クラス */
+function earShoulderAngle(p){
+  const mx=(p[7].x+p[8].x)/2,my=(p[7].y+p[8].y)/2,sx=(p[11].x+p[12].x)/2,sy=(p[11].y+p[12].y)/2;
+  return Math.atan2(Math.abs(mx-sx),Math.max(0.001,sy-my))*180/Math.PI; // 垂直からの傾き(度)
+}
+function classifyPosture(p,face,facing){
+  if(facing==="environment"){
+    if(!p[11]||!p[23])return"unknown";
+    const dx=Math.abs(p[23].x-p[11].x),dy=Math.abs(p[23].y-p[11].y);
+    const ang=Math.atan2(dy,dx)*180/Math.PI; // 肩-腰軸と水平のなす角
+    if(ang<35)return"lie";
+    if(p[23].y>0.55)return"sit";
+    return"stand";
+  }
+  if(!calibration||!face)return"unknown";
+  if(face.w/calibration.faceW>=1.35)return"close";
+  const ang=earShoulderAngle(p);
+  if(Math.abs(ang-calibration.angle)>=12)return"slouch";
+  if(face.cy-calibration.faceCy>=0.08)return"slouch";
+  return"good";
+}
+function zoneOf(hip){
+  if(!hip)return null;
+  for(const z of zones){if(hip.x>=z.x&&hip.x<=z.x+z.w&&hip.y>=z.y&&hip.y<=z.y+z.h)return z.name;}
+  return"その他";
+}
+
+/* ========= モードA: 集中セッション ========= */
+let sess=null,wakeLock=null;
+async function requestWake(){try{wakeLock=await navigator.wakeLock.request("screen");}catch(e){}}
+function releaseWake(){try{wakeLock&&wakeLock.release();}catch(e){}wakeLock=null;}
+function beep(){if(!settings.sound||settings.nightQuiet&&new Date().getHours()>=22)return;
+  try{const ctx=new(window.AudioContext||window.webkitAudioContext)();const o=ctx.createOscillator(),g=ctx.createGain();
+  o.connect(g);g.connect(ctx.destination);o.frequency.value=880;g.gain.setValueAtTime(.25,ctx.currentTime);
+  o.start();g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+0.9);o.stop(ctx.currentTime+0.95);}catch(e){}}
+function buzz(){if(settings.vibrate&&navigator.vibrate)navigator.vibrate([120,60,120]);}
+
+function startFocus(plannedSec){
+  sess={plannedSec,startedAt:Date.now(),elapsedBeforePause:0,paused:false,pauseStarted:0,
+    samples:[],absentStreak:0,goodStreak:0,interval:settings.sampleIntervalSec,timerId:null,sampleTimer:null,done:false,baseline:settings.baseline};
+  show("focus");
+  if(sess.baseline){$("eyeStage").innerHTML='<div class="sub" style="font-size:1.1rem">⏱ ベースライン（目なし・検出OFF）</div>';}
+  else eyeStart();
+  eye.hasTarget=false;eye.sleepy=0;
+  requestWake();
+  sess.timerId=setInterval(tickFocus,250);
+  if(!sess.baseline)scheduleSample();
+  tickFocus();
+}
+function focusElapsed(){
+  if(!sess)return 0;
+  let e=sess.elapsedBeforePause;
+  if(!sess.paused)e+=(Date.now()-sess.startedAt)/1000;
+  return e;
+}
+function tickFocus(){
+  if(!sess||sess.done)return;
+  const el=focusElapsed();
+  if(sess.plannedSec){const rem=Math.max(0,sess.plannedSec-el);$("remain").textContent=fmtClock(Math.ceil(rem));
+    $("focusProg").style.width=Math.min(100,el/sess.plannedSec*100)+"%";
+    if(rem<=0)return finishFocus(true);}
+  else{$("remain").textContent=fmtClock(Math.floor(el));$("focusProg").style.width="100%";
+    if(el>=3*3600)return finishFocus(true);}
+}
+async function scheduleSample(){
+  if(!sess||sess.done)return;
+  const s=await takeSample("user");
+  if(!sess||sess.done)return;
+  if(s.ok){
+    sess.samples.push({t:Date.now(),present:s.present,posture:s.posture});
+    const target=s.face?{x:(0.5-s.face.cx)*44,y:(s.face.cy-0.45)*30}:(s.head?{x:(0.5-s.head.x)*44,y:(s.head.y-0.45)*30}:null);
+    if(s.present){sess.absentStreak=0;eye.hasTarget=!!target;if(target){eye.tx=target.x;eye.ty=target.y;}
+      eye.sleepy=Math.max(0,eye.sleepy-0.5);
+      if(s.posture==="good")sess.goodStreak++;else sess.goodStreak=0;
+      if(sess.goodStreak>=10)sess.interval=Math.max(settings.sampleIntervalSec,15);
+      $("focusState").textContent=s.face?"見守り中 👀":"見守り中（姿勢で確認）";
+    }else{sess.absentStreak++;sess.goodStreak=0;sess.interval=settings.sampleIntervalSec;
+      eye.sleepy=Math.min(1,sess.absentStreak/3);
+      $("focusState").textContent=sess.absentStreak>=3?"おやすみ中… 💤":"探してる…";
+    }
+    const pres=sess.samples.filter(x=>x.present).length;
+    $("sampleInfo").textContent=`サンプル ${sess.samples.length}件 / 在席率 ${Math.round(pres/sess.samples.length*100)}% / 間隔 ${sess.interval}秒`;
+  }else{
+    $("focusState").textContent="検出できません（目のみモード）";
+    $("engineState").textContent="検出: 失敗あり";
+  }
+  sess.sampleTimer=setTimeout(scheduleSample,sess.interval*1000);
+}
+function cleanupFocus(){if(sess){clearInterval(sess.timerId);clearTimeout(sess.sampleTimer);}eyeStop();releaseWake();}
+function finishFocus(completed){
+  if(!sess||sess.done)return;sess.done=true;
+  const actual=Math.round(focusElapsed());
+  const pres=sess.samples.length?sess.samples.filter(x=>x.present).length/sess.samples.length:null;
+  const pb={good:0,slouch:0,close:0,unknown:0};sess.samples.forEach(x=>{if(pb[x.posture]!==undefined)pb[x.posture]++;});
+  const tot=Math.max(1,sess.samples.length);Object.keys(pb).forEach(k=>pb[k]=Math.round(pb[k]/tot*100)/100);
+  pendingSession={id:todayStr().replace(/-/g,"")+"-"+String(Date.now()%100000),
+    startedAt:new Date(sess.startedAt).toISOString(),plannedSec:sess.plannedSec,actualSec:actual,completed,
+    baseline:sess.baseline,presentRatio:pres===null?null:Math.round(pres*100)/100,postureBreakdown:pb,tag:null,feltWatched:null,feltNoisy:null};
+  cleanupFocus();
+  if(completed){beep();buzz();}
+  $("resultTitle").textContent=completed?"おつかれさま 😊":"中断しました";
+  $("resultDetail").textContent=`${Math.floor(actual/60)}分${actual%60}秒`+(pres!==null?` / 在席率 ${Math.round(pres*100)}%（集中度ではありません）`:" / 検出なし");
+  selWatched=null;selNoisy=null;selTag=null;
+  document.querySelectorAll("#watchedChips .chip,#noisyChips .chip,#tagChips .chip").forEach(c=>c.classList.remove("sel"));
+  $("modal-result").classList.add("active");
+}
+let pendingSession=null,selWatched=null,selNoisy=null,selTag=null;
+function chipGroup(id,cb){document.querySelectorAll("#"+id+" .chip").forEach(c=>c.addEventListener("click",()=>{
+  document.querySelectorAll("#"+id+" .chip").forEach(x=>x.classList.remove("sel"));c.classList.add("sel");cb(c.dataset.v);}));}
+function renderTags(){$("tagChips").innerHTML=settings.tags.map(t=>`<button class="chip" data-v="${t}">${t}</button>`).join("");
+  document.querySelectorAll("#tagChips .chip").forEach(c=>c.addEventListener("click",()=>{
+    document.querySelectorAll("#tagChips .chip").forEach(x=>x.classList.remove("sel"));c.classList.add("sel");selTag=c.dataset.v;}));}
+$("btnSaveResult").addEventListener("click",()=>{
+  if(!pendingSession)return;
+  pendingSession.feltWatched=selWatched===null?null:+selWatched;
+  pendingSession.feltNoisy=selNoisy===null?null:+selNoisy;
+  pendingSession.tag=selTag;
+  sessions.push(pendingSession);save(LS.sessions,sessions);
+  pendingSession=null;$("modal-result").classList.remove("active");show("home");
+});
+$("btnStartFocus").addEventListener("click",()=>startFocus(25*60));
+$("btnStartStopwatch").addEventListener("click",()=>startFocus(null));
+$("btnPause").addEventListener("click",()=>{
+  if(!sess)return;
+  if(!sess.paused){sess.paused=true;sess.elapsedBeforePause=focusElapsed();sess.pauseStarted=Date.now();$("btnPause").textContent="▶ 再開";$("focusState").textContent="一時停止中";}
+  else{sess.paused=false;sess.startedAt=Date.now();$("btnPause").textContent="⏸ 一時停止";}
+});
+$("btnQuit").addEventListener("click",()=>finishFocus(false));
+document.addEventListener("visibilitychange",()=>{if(document.hidden){/* カメラはサンプル毎に停止済み。タイマーは時刻差分で継続 */}});
+
+/* ========= ホーム・履歴 ========= */
+function recomputeDaily(){
+  const daily={};
+  sessions.forEach(s=>{const d=s.startedAt.slice(0,10);daily[d]=daily[d]||{totalSec:0,sessions:0,completed:0};
+    daily[d].totalSec+=s.actualSec;daily[d].sessions++;if(s.completed)daily[d].completed++;});
+  save(LS.daily,daily);return daily;
+}
+function renderHome(){
+  const daily=recomputeDaily();const t=daily[todayStr()]||{totalSec:0,sessions:0};
+  $("todayMin").textContent=Math.floor(t.totalSec/60);$("todayCount").textContent=t.sessions;
+  let streak=0;const d=new Date();if(!daily[todayStr(d)])d.setDate(d.getDate()-1);
+  while(daily[todayStr(d)]){streak++;d.setDate(d.getDate()-1);}
+  $("streak").textContent=streak;
+  $("calibState").textContent=calibration?`姿勢キャリブレーション: 済み（${calibration.date}）`:"姿勢キャリブレーション: 未実施（姿勢判定は「不明」になります）";
+}
+function renderHistory(){
+  const daily=recomputeDaily();
+  let rows="";for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()-i);const k=todayStr(d);const v=daily[k];
+    rows+=`<tr><td>${k}</td><td>${v?Math.floor(v.totalSec/60)+"分":"—"}</td><td>${v?v.sessions+"回":""}</td><td>${v?v.completed+"完走":""}</td></tr>`;}
+  $("weekSummary").innerHTML=`<table>${rows}</table>`;
+  const list=[...sessions].reverse().slice(0,30);
+  $("sessionList").innerHTML=list.length?`<table>${list.map(s=>`<tr><td>${s.startedAt.slice(5,16).replace("T"," ")}</td><td>${Math.floor(s.actualSec/60)}分</td><td>${s.completed?"完走":"中断"}</td><td>${s.baseline?"目なし":(s.presentRatio!==null?"在席"+Math.round(s.presentRatio*100)+"%":"—")}</td><td>${s.tag||""}</td><td>${s.feltWatched!==null&&s.feltWatched!==undefined?"見守"+s.feltWatched:""}</td></tr>`).join("")}</table>`:"まだ記録がありません";
+}
+
+/* ========= 設定 ========= */
+function renderSettings(){
+  $("setEyeStyle").value=settings.eyeStyle;$("setSound").checked=settings.sound;$("setVibrate").checked=settings.vibrate;
+  $("setNight").checked=settings.nightQuiet;$("setBaseline").checked=settings.baseline;$("setKeepTrack").checked=settings.keepTrack;
+  $("setInterval").value=settings.sampleIntervalSec;$("setLifeInterval").value=settings.lifelogIntervalSec;
+}
+function bindSetting(id,key,parse){$(id).addEventListener("change",e=>{settings[key]=parse?parse(e.target):(e.target.type==="checkbox"?e.target.checked:e.target.value);save(LS.settings,settings);});}
+bindSetting("setEyeStyle","eyeStyle");bindSetting("setSound","sound");bindSetting("setVibrate","vibrate");
+bindSetting("setNight","nightQuiet");bindSetting("setBaseline","baseline");bindSetting("setKeepTrack","keepTrack");
+bindSetting("setInterval","sampleIntervalSec",t=>+t.value);bindSetting("setLifeInterval","lifelogIntervalSec",t=>+t.value);
+$("btnExport").addEventListener("click",()=>{
+  const data={exportedAt:new Date().toISOString(),settings,sessions,lifelog,zones,calibration:calibration?{date:calibration.date}:null};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="watch-me-export-"+todayStr()+".json";a.click();URL.revokeObjectURL(a.href);
+});
+$("btnWipe").addEventListener("click",()=>{if(confirm("すべての記録と設定を削除します。よいですか？")){
+  Object.values(LS).forEach(k=>localStorage.removeItem(k));sessions=[];lifelog={};zones=[];calibration=null;alert("削除しました");show("home");}});
+
+/* ========= キャリブレーション ========= */
+let calibStream=null;
+$("btnCalib").addEventListener("click",()=>show("calib"));
+$("btnCalibStart").addEventListener("click",async()=>{
+  $("calibStatus").textContent="カメラ準備中…";
+  try{
+    calibStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:640},height:{ideal:480}},audio:false});
+    $("calibVideo").srcObject=calibStream;
+    const ok=await engineInit();if(!ok)throw new Error("検出エンジンが使えません");
+    const vals=[];
+    for(let i=0;i<5;i++){
+      $("calibStatus").textContent=`測定中… ${i+1}/5（良い姿勢のまま）`;
+      await new Promise(r=>setTimeout(r,1800));
+      const fr=faceLM.detect($("calibVideo"));const pr=poseLM.detect($("calibVideo"));
+      const f=(fr.faceLandmarks||[])[0],p=(pr.landmarks||[])[0];
+      if(f&&p){let xs=f.map(q=>q.x);vals.push({faceCx:f[1].x,faceCy:f[1].y,faceW:Math.max(...xs)-Math.min(...xs),angle:earShoulderAngle(p)});}
+    }
+    if(vals.length<3)throw new Error("顔と姿勢をうまく検出できませんでした。明るい場所で、顔全体が写る位置で試してください");
+    const med=k=>{const a=vals.map(v=>v[k]).sort((x,y)=>x-y);return a[Math.floor(a.length/2)];};
+    calibration={faceCx:med("faceCx"),faceCy:med("faceCy"),faceW:med("faceW"),angle:med("angle"),date:todayStr()};
+    save(LS.calib,calibration);
+    $("calibStatus").textContent=`✅ 完了（${vals.length}回検出）。基準を保存しました`;
+  }catch(e){$("calibStatus").textContent="⚠ "+(e.message||e);}
+  finally{if(calibStream){calibStream.getTracks().forEach(t=>t.stop());calibStream=null;}}
+});
+
+/* ========= Step 0: カメラ再起動スパイク ========= */
+$("btnSpike").addEventListener("click",()=>show("spike"));
+$("btnSpikeStart").addEventListener("click",async()=>{
+  const btn=$("btnSpikeStart");btn.disabled=true;
+  const times=[];let fails=0;
+  for(let i=0;i<100;i++){
+    $("spikeStatus").textContent=`測定中… ${i+1}/100`;
+    const t0=performance.now();let stream=null;
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:640},height:{ideal:480}},audio:false});
+      workVideo.srcObject=stream;await waitVideo();
+      const c1=grabFrame();await new Promise(r=>setTimeout(r,300));const c2=grabFrame();
+      const mean=c=>{const d=c.getContext("2d").getImageData(0,0,32,32).data;let s=0;for(let j=0;j<d.length;j+=4)s+=d[j];return s/(d.length/4);};
+      if(Math.abs(mean(c1)-mean(c2))<0.1&&i>0){/* 安定 */}
+      times.push(performance.now()-t0);
+    }catch(e){fails++;}
+    finally{if(stream)stream.getTracks().forEach(t=>t.stop());workVideo.srcObject=null;}
+    await new Promise(r=>setTimeout(r,120));
+  }
+  times.sort((a,b)=>a-b);
+  const med=times[Math.floor(times.length/2)]||0,p90=times[Math.floor(times.length*0.9)]||0,mx=times[times.length-1]||0;
+  const verdict=(p90<=1500&&fails<=2)?"✅ 完全停止方式（5秒ごとに取り直し）でいけます":"⚠ 再起動が重めです。設定で「カメラを常時つないだままにする」をONにする方式を推奨します";
+  $("spikeStatus").innerHTML=`完了<br>取得時間 中央値 <b>${Math.round(med)}ms</b> / p90 <b>${Math.round(p90)}ms</b> / 最大 <b>${Math.round(mx)}ms</b><br>失敗 <b>${fails}回</b>/100回<br>${verdict}`;
+  btn.disabled=false;
+});
+
+/* ========= ゾーン設定 ========= */
+let zoneDraft=[],zoneRect=null,zoneImg=null,zoneStream=null;
+const zc=$("zoneCanvas"),zctx=zc.getContext("2d");
+$("btnZones").addEventListener("click",()=>{zoneDraft=JSON.parse(JSON.stringify(zones));show("zones");});
+$("btnZoneCam").addEventListener("click",async()=>{
+  try{
+    if(zoneStream)zoneStream.getTracks().forEach(t=>t.stop());
+    zoneStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment",width:{ideal:640},height:{ideal:480}},audio:false});
+    workVideo.srcObject=zoneStream;await waitVideo();
+    await new Promise(r=>setTimeout(r,700));
+    zoneImg=grabFrame();drawZones();
+    zoneStream.getTracks().forEach(t=>t.stop());zoneStream=null;workVideo.srcObject=null;
+  }catch(e){alert("カメラを開けませんでした: "+(e.message||e));}
+});
+function drawZones(){
+  zctx.fillStyle="#222";zctx.fillRect(0,0,zc.width,zc.height);
+  if(zoneImg)zctx.drawImage(zoneImg,0,0,zc.width,zc.height);
+  else{zctx.fillStyle="#888";zctx.font="16px sans-serif";zctx.fillText("まず「カメラで部屋を写す」を押してください",90,240);}
+  const all=zoneRect?[...zoneDraft,zoneRect]:zoneDraft;
+  all.forEach((z,i)=>{zctx.strokeStyle="#ffb84d";zctx.lineWidth=3;zctx.strokeRect(z.x*zc.width,z.y*zc.height,z.w*zc.width,z.h*zc.height);
+    zctx.fillStyle="#ffb84d";zctx.font="15px sans-serif";zctx.fillText(z.name||"(範囲指定中)",z.x*zc.width+6,z.y*zc.height+20);});
+  $("zoneList").innerHTML=zoneDraft.map((z,i)=>`<div class="row"><span class="grow">🗺 ${z.name}</span><button data-zdel="${i}">削除</button></div>`).join("");
+  document.querySelectorAll("[data-zdel]").forEach(b=>b.addEventListener("click",()=>{zoneDraft.splice(+b.dataset.zdel,1);drawZones();}));
+}
+let zDrag=null;
+function zPos(e){const r=zc.getBoundingClientRect();const t=e.touches?e.touches[0]:e;return{x:(t.clientX-r.left)/r.width,y:(t.clientY-r.top)/r.height};}
+zc.addEventListener("pointerdown",e=>{zDrag=zPos(e);});
+zc.addEventListener("pointermove",e=>{if(!zDrag)return;const p=zPos(e);
+  zoneRect={x:Math.min(zDrag.x,p.x),y:Math.min(zDrag.y,p.y),w:Math.abs(p.x-zDrag.x),h:Math.abs(p.y-zDrag.y),name:""};drawZones();});
+zc.addEventListener("pointerup",()=>{zDrag=null;});
+$("btnZoneAdd").addEventListener("click",()=>{
+  const name=$("zoneName").value.trim();
+  if(!zoneRect||zoneRect.w<0.03||zoneRect.h<0.03)return alert("先に写真の上で指をドラッグして範囲を作ってください");
+  if(!name)return alert("ゾーン名を入れてください（例: 机）");
+  if(zoneDraft.length>=6)return alert("ゾーンは最大6つまでです");
+  zoneDraft.push({...zoneRect,name});zoneRect=null;$("zoneName").value="";drawZones();
+});
+$("btnZoneSave").addEventListener("click",()=>{zones=zoneDraft;save(LS.zones,zones);alert("ゾーンを保存しました");show("home");});
+$("btnZoneClear").addEventListener("click",()=>{zoneDraft=[];zoneRect=null;drawZones();});
+
+/* ========= モードB: 生活観察 ========= */
+let obs=null;
+$("btnStartObserve").addEventListener("click",()=>{
+  obs={startedAt:Date.now(),samples:[],timer:null,tick:null,failStreak:0,interval:settings.lifelogIntervalSec};
+  show("observe");requestWake();
+  obs.tick=setInterval(()=>{const now=new Date();
+    $("obsClock").textContent=String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0");
+    $("obsElapsed").textContent="経過 "+Math.floor((Date.now()-obs.startedAt)/60000)+"分";},1000);
+  obsSample();
+});
+async function obsSample(){
+  if(!obs)return;
+  const s=await takeSample("environment");
+  if(!obs)return;
+  if(s.ok){
+    obs.failStreak=0;
+    const zone=s.present?zoneOf(s.hip):null;
+    obs.samples.push({t:Date.now(),present:s.present,persons:s.persons,zone,posture:s.present?s.posture:"absent",motion:s.motion});
+    $("obsLast").textContent=s.present?`${zone||"その他"}・${{sit:"座位",stand:"立位",lie:"横",unknown:"姿勢不明"}[s.posture]||s.posture}${s.persons>=2?"・複数人":""}`:"不在";
+    $("obsCount").textContent=`サンプル ${obs.samples.length}件 / 間隔 ${obs.interval}秒`;
+  }else{
+    obs.failStreak++;
+    $("obsLast").textContent="判定不能（"+obs.failStreak+"回連続）";
+    if(obs.failStreak>=10){stopObserve();alert("検出が10回連続で失敗したため観察を停止しました");return;}
+  }
+  // 発熱適応: 推論が重くなったら間隔を伸ばす
+  if(s.ms&&s.ms>4000)obs.interval=Math.min(300,obs.interval*2);
+  obs.timer=setTimeout(obsSample,obs.interval*1000);
+}
+function segmentize(samples){
+  if(!samples.length)return[];
+  const key=s=>s.present?`${s.zone||"その他"}|${s.posture}|${s.persons>=2?"multi":"single"}`:"absent";
+  // ノイズ吸収: 長さ2以下の非不在キーは前後の多数キーへ
+  const keys=samples.map(key);
+  for(let i=0;i<keys.length;i++){
+    if(keys[i]==="absent")continue;
+    let j=i;while(j<keys.length&&keys[j]===keys[i])j++;
+    if(j-i<=2){const prev=i>0?keys[i-1]:null,next=j<keys.length?keys[j]:null;
+      const fill=(prev&&prev!=="absent")?prev:((next&&next!=="absent")?next:null);
+      if(fill)for(let k=i;k<j;k++)keys[k]=fill;}
+    i=j-1;
+  }
+  const segs=[];let start=0;
+  for(let i=1;i<=keys.length;i++){
+    if(i===keys.length||keys[i]!==keys[start]){
+      const grp=samples.slice(start,i);const k=keys[start];
+      const from=new Date(grp[0].t),to=new Date(grp[grp.length-1].t);
+      const hhmm=d=>String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+      let zone=null,posture=null,activity,persons=grp[0].persons>=2?2:(grp[0].present?1:0);
+      if(k==="absent"){activity="不在";}
+      else{const [z,p]=k.split("|");zone=z;posture=p;
+        if(persons>=2)activity="複数人（本人の活動として数えない）";
+        else if(z==="その他")activity="在室（詳細不明）";
+        else if(p==="sit")activity=`${z}で作業（推定）`;
+        else if(p==="stand")activity=`${z}で立位（推定）`;
+        else if(p==="lie")activity=`${z}で休息（推定）`;
+        else activity=`${z}に在室（推定）`;}
+      const conf=grp.length>=5?"high":(grp.length>=2?"mid":"low");
+      segs.push({from:hhmm(from),to:hhmm(to),zone,posture:posture==="absent"?null:posture,activity,confidence:conf,persons});
+      start=i;
+    }
+  }
+  return segs;
+}
+function stopObserve(){
+  if(!obs)return;
+  clearTimeout(obs.timer);clearInterval(obs.tick);releaseWake();
+  const date=todayStr(new Date(obs.startedAt));
+  const segs=segmentize(obs.samples);
+  if(segs.length){lifelog[date]=(lifelog[date]||[]).concat(segs);save(LS.lifelog,lifelog);}
+  obs=null;show("lifelog");$("lifelogDate").value=date;renderLifelog(date);
+}
+$("btnStopObserve").addEventListener("click",stopObserve);
+function renderLifelog(date){
+  const segs=lifelog[date]||[];
+  $("lifelogSummary").innerHTML=segs.length?`📅 ${date}: ${segs.length}区間`:"記録がありません";
+  $("lifelogBody").innerHTML=segs.length?segs.map(s=>`<div class="seg"><span class="tm">${s.from}–${s.to}</span><span class="grow">${s.activity}${s.zone?"（"+s.zone+"）":""}</span><span class="conf-${s.confidence}">${{high:"確か",mid:"おおよそ",low:"あいまい"}[s.confidence]}</span></div>`).join(""):"この日の記録はありません";
+}
+$("btnLifelog").addEventListener("click",()=>{show("lifelog");$("lifelogDate").value=todayStr();renderLifelog(todayStr());});
+$("btnLifelogShow").addEventListener("click",()=>renderLifelog($("lifelogDate").value||todayStr()));
+
+/* ========= ナビ・初期化 ========= */
+$("btnHistory").addEventListener("click",()=>show("history"));
+$("btnSettings").addEventListener("click",()=>show("settings"));
+$("btnSpike").addEventListener("click",()=>show("spike"));
+chipGroup("watchedChips",v=>selWatched=v);
+chipGroup("noisyChips",v=>selNoisy=v);
+renderTags();
+renderHome();
+engineInit(); // モデルを先読み（失敗しても目のみモードで動く）
+</script>
+</body>
+</html>
