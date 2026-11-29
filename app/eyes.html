@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>watch-me 目のデザイン候補</title>
+<style>
+:root{--bg:#101014;--card:#1b1b22;--line:#2c2c38;--txt:#f2f2f5;--sub:#a7a7b5;--acc:#ffb84d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;padding:16px;max-width:680px;margin:0 auto}
+h1{font-size:1.25rem}h2{font-size:1.05rem;margin:0 0 4px}
+.sub{color:var(--sub);font-size:.85rem;line-height:1.5}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:14px 0}
+.stage{height:190px;display:flex;align-items:center;justify-content:center;background:#0a0a0e;border-radius:14px;overflow:hidden}
+.stage svg{height:180px;width:auto;max-width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;color:var(--txt);background:#26262f;border:1px solid var(--line);border-radius:999px;padding:9px 16px;cursor:pointer}
+button.sel{background:var(--acc);color:#221a08;border-color:var(--acc);font-weight:700}
+.tag{display:inline-block;font-size:.7rem;border:1px solid var(--line);border-radius:99px;padding:2px 8px;color:var(--sub);margin-right:4px}
+.eyeG{transform-box:fill-box;transform-origin:center;transition:transform .12s ease}
+.gaze{transition:transform .45s ease}
+.happyShape{display:none}
+[data-state="happy"] .normShape{display:none}
+[data-state="happy"] .happyShape{display:block}
+[data-state="sleepy"] .eyeG{transform:scaleY(.42)}
+.blinking .eyeG{transform:scaleY(.06)!important}
+[data-state="sleepy"] .blinking .eyeG{transform:scaleY(.05)!important}
+.glowB{filter:drop-shadow(0 0 6px rgba(96,200,255,.9))}
+.glowC{filter:drop-shadow(0 0 6px rgba(64,255,196,.85))}
+.glowG{filter:drop-shadow(0 0 6px rgba(64,255,128,.8))}
+</style>
+</head>
+<body>
+<h1>👀 目のデザイン候補（全6種）</h1>
+<div class="sub">全部アニメーションで動いてます。下のボタンで全候補いっせいに状態が変わります。気に入ったものを教えてください。本体への組み込みは、選ばれた1種を今の目のエンジン（視線追従・まばたき・眠気）に接続します。</div>
+<div class="row" style="margin:12px 0" id="stateBtns">
+  <button data-s="watch" class="sel">👀 見守り中</button>
+  <button data-s="sleepy">💤 眠そう（不在時）</button>
+  <button data-s="happy">😊 完了（おつかれさま）</button>
+</div>
+
+<div class="card" data-face>
+  <h2>A. スリーク（EVE風）</h2>
+  <div><span class="tag">機械っぽい</span><span class="tag">静か</span><span class="tag">うるささ低</span></div>
+  <div class="stage" data-state="watch"><svg viewBox="0 0 300 190">
+    <ellipse cx="150" cy="95" rx="118" ry="88" fill="#f4f6f8"/>
+    <ellipse cx="150" cy="98" rx="98" ry="70" fill="#0b0e13"/>
+    <g class="gaze">
+      <g class="eyeG"><ellipse class="normShape glowB" cx="112" cy="95" rx="21" ry="13" fill="#6ec6ff" transform="rotate(-8 112 95)"/><path class="happyShape" d="M92 100 Q112 82 132 100" stroke="#6ec6ff" stroke-width="7" fill="none" stroke-linecap="round"/></g>
+      <g class="eyeG"><ellipse class="normShape glowB" cx="188" cy="95" rx="21" ry="13" fill="#6ec6ff" transform="rotate(8 188 95)"/><path class="happyShape" d="M168 100 Q188 82 208 100" stroke="#6ec6ff" stroke-width="7" fill="none" stroke-linecap="round"/></g>
+    </g></svg></div>
+  <div class="sub">モチーフ: 『ウォーリー』のEVE。白い卵型シェル＋黒いフェイススクリーンに光る青い楕円の目。口も鼻もなく、目の曲げ方だけで感情を出す設計（目はLite-Briteがモデルで、あえて過剰に表情豊かにしない方針だったとか）。一番「大人の機械」寄りで、見守り感は静かに出る。</div>
+</div>
+
+<div class="card" data-face>
+  <h2>B. フェイススクリーン（EMO風）</h2>
+  <div><span class="tag">かわいい</span><span class="tag">表情豊か</span><span class="tag">アニメっぽい</span></div>
+  <div class="stage" data-state="watch"><svg viewBox="0 0 300 190">
+    <rect x="52" y="18" width="196" height="154" rx="42" fill="#15181f" stroke="#333a46" stroke-width="3"/>
+    <g class="gaze">
+      <g class="eyeG"><rect class="normShape glowC" x="94" y="66" width="34" height="52" rx="17" fill="#43ffd8"/><circle class="normShape" cx="122" cy="80" r="6" fill="#eafffa"/><path class="happyShape" d="M92 108 Q111 84 130 108" stroke="#43ffd8" stroke-width="8" fill="none" stroke-linecap="round"/></g>
+      <g class="eyeG"><rect class="normShape glowC" x="172" y="66" width="34" height="52" rx="17" fill="#43ffd8"/><circle class="normShape" cx="200" cy="80" r="6" fill="#eafffa"/><path class="happyShape" d="M170 108 Q189 84 208 108" stroke="#43ffd8" stroke-width="8" fill="none" stroke-linecap="round"/></g>
+    </g>
+    <ellipse cx="104" cy="140" rx="14" ry="6" fill="#ff9db1" opacity=".55"/><ellipse cx="196" cy="140" rx="14" ry="6" fill="#ff9db1" opacity=".55"/>
+  </svg></div>
+  <div class="sub">モチーフ: デスクトップロボット EMO（LivingAI）。顔全体がスクリーンで、大きな光る目が主役。目が広がる＝驚き、細める＝不機嫌、ハートや星にもなる、と「目だけで会話する」のが設計思想で、アニメーションは1,000種以上。かわいさとアニメ感は最強クラス。その分、存在感も一番強い。</div>
+</div>
+
+<div class="card" data-face>
+  <h2>C. LEDブロック（Cozmo／Vector風）</h2>
+  <div><span class="tag">機械っぽい</span><span class="tag">レトロ</span><span class="tag">ピクサー式ミニマル</span></div>
+  <div class="stage" data-state="watch"><svg viewBox="0 0 300 190">
+    <rect x="46" y="30" width="208" height="130" rx="26" fill="#101408" stroke="#2c331e" stroke-width="3"/>
+    <g class="gaze">
+      <g class="eyeG"><rect class="normShape glowG" x="94" y="72" width="40" height="46" rx="9" fill="#52ff7a"/><path class="happyShape" d="M92 110 Q114 88 136 110" stroke="#52ff7a" stroke-width="9" fill="none" stroke-linecap="round"/></g>
+      <g class="eyeG"><rect class="normShape glowG" x="166" y="72" width="40" height="46" rx="9" fill="#52ff7a"/><path class="happyShape" d="M164 110 Q186 88 208 110" stroke="#52ff7a" stroke-width="9" fill="none" stroke-linecap="round"/></g>
+    </g>
+    <g stroke="#52ff7a" stroke-width="2" opacity=".18"><line x1="60" y1="62" x2="240" y2="62"/><line x1="60" y1="95" x2="240" y2="95"/><line x1="60" y1="128" x2="240" y2="128"/></g>
+  </svg></div>
+  <div class="sub">モチーフ: Anki の Cozmo／Vector。LEDスクリーンに光のブロック2つだけ。元ピクサーのアニメーターが設計し、瞳や眉毛も試した末に「シンプルが一番」と結論づけた系譜。スキャンラインでレトロな機械感。表情は形の変形だけで出す。</div>
+</div>
+
+<div class="card" data-face>
+  <h2>D. まる線ミニマル（ベイマックス風）</h2>
+  <div><span class="tag">やわらかい</span><span class="tag">いちばん静か</span><span class="tag">うるささ最小</span></div>
+  <div class="stage" data-state="watch" style="background:#e9e6df"><svg viewBox="0 0 300 190">
+    <ellipse cx="150" cy="95" rx="120" ry="86" fill="#fbfaf7"/>
+    <g class="gaze">
+      <line x1="104" y1="92" x2="196" y2="92" stroke="#26241f" stroke-width="6" stroke-linecap="round"/>
+      <g class="eyeG"><circle class="normShape" cx="104" cy="92" r="13" fill="#26241f"/><path class="happyShape" d="M88 98 Q104 82 120 98" stroke="#26241f" stroke-width="6" fill="none" stroke-linecap="round"/></g>
+      <g class="eyeG"><circle class="normShape" cx="196" cy="92" r="13" fill="#26241f"/><path class="happyShape" d="M180 98 Q196 82 212 98" stroke="#26241f" stroke-width="6" fill="none" stroke-linecap="round"/></g>
+    </g></svg></div>
+  <div class="sub">モチーフ: ベイマックスの「点2つ＋線」。やわらかさの極致で、視線の圧がほぼゼロ。今のデザインで「うるささ=2（無理）」だった問題への一番の回答。代わりに「見られている感」の強さは一番弱い。静かな相棒派。</div>
+</div>
+
+<div class="card" data-face>
+  <h2>E. ねこアニメ（やわらかアニメ風）</h2>
+  <div><span class="tag">かわいい</span><span class="tag">アニメっぽい</span><span class="tag">親しみ</span></div>
+  <div class="stage" data-state="watch" style="background:#241d20"><svg viewBox="0 0 300 190">
+    <path d="M62 62 L84 22 L118 48 L182 48 L216 22 L238 62 Q252 130 150 168 Q48 130 62 62Z" fill="#fdf3e7"/>
+    <g class="gaze">
+      <g class="eyeG"><ellipse class="normShape" cx="108" cy="102" rx="14" ry="20" fill="#4a2f22"/><circle class="normShape" cx="103" cy="94" r="5" fill="#fff"/><circle class="normShape" cx="112" cy="108" r="3" fill="#fff" opacity=".85"/><path class="happyShape" d="M90 106 Q108 88 126 106" stroke="#4a2f22" stroke-width="6" fill="none" stroke-linecap="round"/></g>
+      <g class="eyeG"><ellipse class="normShape" cx="192" cy="102" rx="14" ry="20" fill="#4a2f22"/><circle class="normShape" cx="187" cy="94" r="5" fill="#fff"/><circle class="normShape" cx="196" cy="108" r="3" fill="#fff" opacity=".85"/><path class="happyShape" d="M174 106 Q192 88 210 106" stroke="#4a2f22" stroke-width="6" fill="none" stroke-linecap="round"/></g>
+    </g>
+    <ellipse cx="76" cy="128" rx="13" ry="6" fill="#ffb3c1" opacity=".8"/><ellipse cx="224" cy="128" rx="13" ry="6" fill="#ffb3c1" opacity=".8"/>
+    <path d="M144 132 Q150 137 156 132" stroke="#4a2f22" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  </svg></div>
+  <div class="sub">猫耳シルエット＋大きな瞳＋ほっぺ、の王道アニメ可愛い路線。キャラクターとしての愛着は一番湧くタイプ。勉強の相棒というより「ペットがいる」感覚に寄る。</div>
+</div>
+
+<div class="card" data-face>
+  <h2>F. メカレンズ（カメラ・アイリス風）</h2>
+  <div><span class="tag">機械っぽい極み</span><span class="tag">クール</span><span class="tag">監視感は強め</span></div>
+  <div class="stage" data-state="watch"><svg viewBox="0 0 300 190">
+    <rect x="58" y="26" width="184" height="138" rx="30" fill="#191d24" stroke="#39424f" stroke-width="3"/>
+    <g class="gaze">
+      <g transform="translate(150 95)">
+        <circle r="46" fill="#0b0f14" stroke="#4d5a6a" stroke-width="4"/>
+        <g class="irisRing"><circle r="34" fill="none" stroke="#67e8f9" stroke-width="3" stroke-dasharray="10 7" opacity=".85"/></g>
+        <circle r="24" fill="#0e2a33"/>
+        <g class="eyeG"><circle class="normShape glowC" r="13" fill="#67e8f9"/><circle class="normShape" r="5" fill="#eafcff"/><path class="happyShape" d="M-16 4 Q0 -14 16 4" stroke="#67e8f9" stroke-width="6" fill="none" stroke-linecap="round"/></g>
+        <circle cx="-52" cy="-52" r="3.5" fill="#ff5d5d"><animate attributeName="opacity" values="1;.15;1" dur="1.6s" repeatCount="indefinite"/></circle>
+      </g>
+    </g></svg></div>
+  <div class="sub">単眼レンズ＋絞りリング＋録画ランプ、の「機械そのもの」。回るリングと開閉するアイリスで状態を出す。かっこよさは一番だが、「見守り」より「監視」に寄るので、うるささ・圧は強めになる覚悟が要る。</div>
+</div>
+
+<div class="sub" style="margin:18px 0 30px">選んだら、そのデザインを本体アプリの目として実装し直します（視線追従・まばたき・眠気・完了の細目は今のエンジンに接続）。複合も可（例: Aの顔＋Bの目の形）。</div>
+
+<script>
+"use strict";
+const stages=[...document.querySelectorAll(".stage")];
+document.querySelectorAll("#stateBtns button").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll("#stateBtns button").forEach(x=>x.classList.remove("sel"));b.classList.add("sel");
+  stages.forEach(s=>s.dataset.state=b.dataset.s);
+}));
+// まばたき＋視線の揺れ
+stages.forEach((s,i)=>{
+  const gaze=s.querySelector(".gaze");
+  const wander=()=>{if(gaze&&s.dataset.state==="watch"){gaze.style.transform=`translate(${(Math.random()*14-7).toFixed(1)}px,${(Math.random()*8-4).toFixed(1)}px)`;}
+    setTimeout(wander,1100+Math.random()*1600);};
+  wander();
+  const blink=()=>{s.classList.add("blinking");setTimeout(()=>s.classList.remove("blinking"),150);
+    setTimeout(blink,2400+Math.random()*3200);};
+  setTimeout(blink,600+i*350);
+  const ring=s.querySelector(".irisRing");
+  if(ring){let r=0;setInterval(()=>{r=(r+3)%360;ring.setAttribute("transform",`rotate(${r})`);},60);}
+});
+</script>
+</body>
+</html>
