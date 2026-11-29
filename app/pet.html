@@ -51,6 +51,8 @@ h1{font-size:1.3rem} h2{font-size:1.05rem;margin:.4em 0}
     <h2>設定</h2>
         <div class="toggle"><span>サンプリング間隔</span>
       <select id="selInterval"><option value="5">5秒</option><option value="10" selected>10秒</option><option value="30">30秒</option><option value="60">60秒</option></select></div>
+    <div class="toggle"><span>カメラ（初期設定は外カメラ）</span>
+      <select id="selFacing"><option value="environment" selected>外カメラ（部屋に向ける）</option><option value="user">内カメラ（自分側）</option></select></div>
             <div class="toggle"><span>ペットの動き始めで知らせる</span><input type="checkbox" id="alPetMove"></div>
     <div class="toggle"><span>アラート音</span><input type="checkbox" id="alSound" checked></div>
     <p class="small">アラートはこのページを開いている間だけ、その場で表示＋音で知らせます（ページを閉じると監視も止まるのがWeb版の制約）。給電しながら使ってください。</p>
@@ -106,17 +108,19 @@ let zones=load(LS.zones,null)||load("wm_mm_zones",[]);
 function show(name){document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));$("view-"+name).classList.add("active");window.scrollTo(0,0);
   document.querySelector(".privacy").style.display=(name==="watch")?"none":"";}
 /* ---------- カメラ ---------- */
-let stream=null,poseLM=null,visionMod=null,modelReady=false,objDet=null,petModelState="idle";
+let stream=null,streamFacing=null,poseLM=null,visionMod=null,modelReady=false,objDet=null,petModelState="idle";
 const video=$("workVideo");
 async function camStart(){
+  const want=($("selFacing")&&$("selFacing").value)||"environment";
+  if(stream&&streamFacing&&streamFacing!==want)camStop();
   if(stream&&video.srcObject&&video.readyState>=2)return true;
-  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment",width:{ideal:640},height:{ideal:480}},audio:false});}catch(e){return false;}
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:want,width:{ideal:640},height:{ideal:480}},audio:false});streamFacing=want;}catch(e){return false;}
   video.srcObject=stream;
   try{await video.play();}catch(e){}
   await new Promise(r=>setTimeout(r,700));
   return video.readyState>=2;
 }
-function camStop(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;}}
+function camStop(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;streamFacing=null;video.srcObject=null;}}
 let visionSet=null;
 async function getVision(){
   if(visionSet)return visionSet;
