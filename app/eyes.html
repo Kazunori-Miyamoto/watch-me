@@ -32,7 +32,7 @@ button.sel{background:var(--acc);color:#221a08;border-color:var(--acc);font-weig
 </head>
 <body>
 <h1>👀 目のデザイン候補（全6種）</h1>
-<div class="sub">全部アニメーションで動いてます。下のボタンで全候補いっせいに状態が変わります。気に入ったものを教えてください。本体への組み込みは、選ばれた1種を今の目のエンジン（視線追従・まばたき・眠気）に接続します。</div>
+<div class="sub">全部アニメーションで動いてます。<b>顔の輪郭は全候補なし</b>（スマホ本体が枠になるので、目は画面に直接浮かびます）。下のボタンで全候補いっせいに状態が変わります。気に入ったものを教えてください。本体への組み込みは、選ばれた1種を今の目のエンジン（視線追従・まばたき・眠気）に接続します。</div>
 <div class="row" style="margin:12px 0" id="stateBtns">
   <button data-s="watch" class="sel">👀 見守り中</button>
   <button data-s="sleepy">💤 眠そう（不在時）</button>
@@ -43,48 +43,42 @@ button.sel{background:var(--acc);color:#221a08;border-color:var(--acc);font-weig
   <h2>A. スリーク（EVE風）</h2>
   <div><span class="tag">機械っぽい</span><span class="tag">静か</span><span class="tag">うるささ低</span></div>
   <div class="stage" data-state="watch"><svg viewBox="0 0 300 190">
-    <ellipse cx="150" cy="95" rx="118" ry="88" fill="#f4f6f8"/>
-    <ellipse cx="150" cy="98" rx="98" ry="70" fill="#0b0e13"/>
     <g class="gaze">
-      <g class="eyeG"><ellipse class="normShape glowB" cx="112" cy="95" rx="21" ry="13" fill="#6ec6ff" transform="rotate(-8 112 95)"/><path class="happyShape" d="M92 100 Q112 82 132 100" stroke="#6ec6ff" stroke-width="7" fill="none" stroke-linecap="round"/></g>
-      <g class="eyeG"><ellipse class="normShape glowB" cx="188" cy="95" rx="21" ry="13" fill="#6ec6ff" transform="rotate(8 188 95)"/><path class="happyShape" d="M168 100 Q188 82 208 100" stroke="#6ec6ff" stroke-width="7" fill="none" stroke-linecap="round"/></g>
+      <g class="eyeG"><ellipse class="normShape glowB" cx="106" cy="95" rx="27" ry="16" fill="#6ec6ff" transform="rotate(-8 106 95)"/><path class="happyShape" d="M80 102 Q106 80 132 102" stroke="#6ec6ff" stroke-width="8" fill="none" stroke-linecap="round"/></g>
+      <g class="eyeG"><ellipse class="normShape glowB" cx="194" cy="95" rx="27" ry="16" fill="#6ec6ff" transform="rotate(8 194 95)"/><path class="happyShape" d="M168 102 Q194 80 220 102" stroke="#6ec6ff" stroke-width="8" fill="none" stroke-linecap="round"/></g>
     </g></svg></div>
-  <div class="sub">モチーフ: 『ウォーリー』のEVE。白い卵型シェル＋黒いフェイススクリーンに光る青い楕円の目。口も鼻もなく、目の曲げ方だけで感情を出す設計（目はLite-Briteがモデルで、あえて過剰に表情豊かにしない方針だったとか）。一番「大人の機械」寄りで、見守り感は静かに出る。</div>
+  <div class="sub">モチーフ: 『ウォーリー』のEVE。本来は白い卵型シェル＋黒いフェイススクリーンに光る青い楕円の目だが、ここでは輪郭を捨てて目だけを画面に浮かべる。口も鼻もなく、目の曲げ方だけで感情を出す設計（目はLite-Briteがモデルで、あえて過剰に表情豊かにしない方針だったとか）。一番「大人の機械」寄りで、見守り感は静かに出る。</div>
 </div>
 
 <div class="card" data-face>
   <h2>B. フェイススクリーン（EMO風）</h2>
   <div><span class="tag">かわいい</span><span class="tag">表情豊か</span><span class="tag">アニメっぽい</span></div>
   <div class="stage" data-state="watch"><svg viewBox="0 0 300 190">
-    <rect x="52" y="18" width="196" height="154" rx="42" fill="#15181f" stroke="#333a46" stroke-width="3"/>
     <g class="gaze">
-      <g class="eyeG"><rect class="normShape glowC" x="94" y="66" width="34" height="52" rx="17" fill="#43ffd8"/><circle class="normShape" cx="122" cy="80" r="6" fill="#eafffa"/><path class="happyShape" d="M92 108 Q111 84 130 108" stroke="#43ffd8" stroke-width="8" fill="none" stroke-linecap="round"/></g>
-      <g class="eyeG"><rect class="normShape glowC" x="172" y="66" width="34" height="52" rx="17" fill="#43ffd8"/><circle class="normShape" cx="200" cy="80" r="6" fill="#eafffa"/><path class="happyShape" d="M170 108 Q189 84 208 108" stroke="#43ffd8" stroke-width="8" fill="none" stroke-linecap="round"/></g>
+      <g class="eyeG"><rect class="normShape glowC" x="88" y="58" width="40" height="62" rx="20" fill="#43ffd8"/><circle class="normShape" cx="121" cy="74" r="7" fill="#eafffa"/><path class="happyShape" d="M86 112 Q108 84 130 112" stroke="#43ffd8" stroke-width="9" fill="none" stroke-linecap="round"/></g>
+      <g class="eyeG"><rect class="normShape glowC" x="172" y="58" width="40" height="62" rx="20" fill="#43ffd8"/><circle class="normShape" cx="205" cy="74" r="7" fill="#eafffa"/><path class="happyShape" d="M170 112 Q192 84 214 112" stroke="#43ffd8" stroke-width="9" fill="none" stroke-linecap="round"/></g>
     </g>
-    <ellipse cx="104" cy="140" rx="14" ry="6" fill="#ff9db1" opacity=".55"/><ellipse cx="196" cy="140" rx="14" ry="6" fill="#ff9db1" opacity=".55"/>
+    <ellipse cx="102" cy="146" rx="15" ry="6" fill="#ff9db1" opacity=".55"/><ellipse cx="198" cy="146" rx="15" ry="6" fill="#ff9db1" opacity=".55"/>
   </svg></div>
-  <div class="sub">モチーフ: デスクトップロボット EMO（LivingAI）。顔全体がスクリーンで、大きな光る目が主役。目が広がる＝驚き、細める＝不機嫌、ハートや星にもなる、と「目だけで会話する」のが設計思想で、アニメーションは1,000種以上。かわいさとアニメ感は最強クラス。その分、存在感も一番強い。</div>
+  <div class="sub">モチーフ: デスクトップロボット EMO（LivingAI）。本来は顔全体がスクリーンだが、ここでは大きな光る目＋ほっぺだけを浮かべる。目が広がる＝驚き、細める＝不機嫌、ハートや星にもなる、と「目だけで会話する」のが設計思想で、アニメーションは1,000種以上。かわいさとアニメ感は最強クラス。その分、存在感も一番強い。</div>
 </div>
 
 <div class="card" data-face>
   <h2>C. LEDブロック（Cozmo／Vector風）</h2>
   <div><span class="tag">機械っぽい</span><span class="tag">レトロ</span><span class="tag">ピクサー式ミニマル</span></div>
   <div class="stage" data-state="watch"><svg viewBox="0 0 300 190">
-    <rect x="46" y="30" width="208" height="130" rx="26" fill="#101408" stroke="#2c331e" stroke-width="3"/>
     <g class="gaze">
-      <g class="eyeG"><rect class="normShape glowG" x="94" y="72" width="40" height="46" rx="9" fill="#52ff7a"/><path class="happyShape" d="M92 110 Q114 88 136 110" stroke="#52ff7a" stroke-width="9" fill="none" stroke-linecap="round"/></g>
-      <g class="eyeG"><rect class="normShape glowG" x="166" y="72" width="40" height="46" rx="9" fill="#52ff7a"/><path class="happyShape" d="M164 110 Q186 88 208 110" stroke="#52ff7a" stroke-width="9" fill="none" stroke-linecap="round"/></g>
+      <g class="eyeG"><rect class="normShape glowG" x="88" y="66" width="46" height="54" rx="10" fill="#52ff7a"/><path class="happyShape" d="M86 114 Q111 88 136 114" stroke="#52ff7a" stroke-width="10" fill="none" stroke-linecap="round"/></g>
+      <g class="eyeG"><rect class="normShape glowG" x="166" y="66" width="46" height="54" rx="10" fill="#52ff7a"/><path class="happyShape" d="M164 114 Q189 88 214 114" stroke="#52ff7a" stroke-width="10" fill="none" stroke-linecap="round"/></g>
     </g>
-    <g stroke="#52ff7a" stroke-width="2" opacity=".18"><line x1="60" y1="62" x2="240" y2="62"/><line x1="60" y1="95" x2="240" y2="95"/><line x1="60" y1="128" x2="240" y2="128"/></g>
   </svg></div>
-  <div class="sub">モチーフ: Anki の Cozmo／Vector。LEDスクリーンに光のブロック2つだけ。元ピクサーのアニメーターが設計し、瞳や眉毛も試した末に「シンプルが一番」と結論づけた系譜。スキャンラインでレトロな機械感。表情は形の変形だけで出す。</div>
+  <div class="sub">モチーフ: Anki の Cozmo／Vector。LEDスクリーンに光のブロック2つだけ、という発想をそのまま画面に。元ピクサーのアニメーターが設計し、瞳や眉毛も試した末に「シンプルが一番」と結論づけた系譜。レトロな機械感。表情は形の変形だけで出す。</div>
 </div>
 
 <div class="card" data-face>
   <h2>D. まる線ミニマル（ベイマックス風）</h2>
   <div><span class="tag">やわらかい</span><span class="tag">いちばん静か</span><span class="tag">うるささ最小</span></div>
   <div class="stage" data-state="watch" style="background:#e9e6df"><svg viewBox="0 0 300 190">
-    <ellipse cx="150" cy="95" rx="120" ry="86" fill="#fbfaf7"/>
     <g class="gaze">
       <line x1="104" y1="92" x2="196" y2="92" stroke="#26241f" stroke-width="6" stroke-linecap="round"/>
       <g class="eyeG"><circle class="normShape" cx="104" cy="92" r="13" fill="#26241f"/><path class="happyShape" d="M88 98 Q104 82 120 98" stroke="#26241f" stroke-width="6" fill="none" stroke-linecap="round"/></g>
@@ -94,25 +88,23 @@ button.sel{background:var(--acc);color:#221a08;border-color:var(--acc);font-weig
 </div>
 
 <div class="card" data-face>
-  <h2>E. ねこアニメ（やわらかアニメ風）</h2>
+  <h2>E. アニメ瞳（やわらかアニメ風）</h2>
   <div><span class="tag">かわいい</span><span class="tag">アニメっぽい</span><span class="tag">親しみ</span></div>
   <div class="stage" data-state="watch" style="background:#241d20"><svg viewBox="0 0 300 190">
-    <path d="M62 62 L84 22 L118 48 L182 48 L216 22 L238 62 Q252 130 150 168 Q48 130 62 62Z" fill="#fdf3e7"/>
     <g class="gaze">
-      <g class="eyeG"><ellipse class="normShape" cx="108" cy="102" rx="14" ry="20" fill="#4a2f22"/><circle class="normShape" cx="103" cy="94" r="5" fill="#fff"/><circle class="normShape" cx="112" cy="108" r="3" fill="#fff" opacity=".85"/><path class="happyShape" d="M90 106 Q108 88 126 106" stroke="#4a2f22" stroke-width="6" fill="none" stroke-linecap="round"/></g>
-      <g class="eyeG"><ellipse class="normShape" cx="192" cy="102" rx="14" ry="20" fill="#4a2f22"/><circle class="normShape" cx="187" cy="94" r="5" fill="#fff"/><circle class="normShape" cx="196" cy="108" r="3" fill="#fff" opacity=".85"/><path class="happyShape" d="M174 106 Q192 88 210 106" stroke="#4a2f22" stroke-width="6" fill="none" stroke-linecap="round"/></g>
+      <g class="eyeG"><ellipse class="normShape" cx="106" cy="92" rx="16" ry="24" fill="#ffd9e8"/><circle class="normShape" cx="100" cy="82" r="6" fill="#fff"/><circle class="normShape" cx="111" cy="100" r="3.5" fill="#fff" opacity=".9"/><path class="happyShape" d="M86 98 Q106 78 126 98" stroke="#ffd9e8" stroke-width="7" fill="none" stroke-linecap="round"/></g>
+      <g class="eyeG"><ellipse class="normShape" cx="194" cy="92" rx="16" ry="24" fill="#ffd9e8"/><circle class="normShape" cx="188" cy="82" r="6" fill="#fff"/><circle class="normShape" cx="199" cy="100" r="3.5" fill="#fff" opacity=".9"/><path class="happyShape" d="M174 98 Q194 78 214 98" stroke="#ffd9e8" stroke-width="7" fill="none" stroke-linecap="round"/></g>
     </g>
-    <ellipse cx="76" cy="128" rx="13" ry="6" fill="#ffb3c1" opacity=".8"/><ellipse cx="224" cy="128" rx="13" ry="6" fill="#ffb3c1" opacity=".8"/>
-    <path d="M144 132 Q150 137 156 132" stroke="#4a2f22" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <ellipse cx="72" cy="122" rx="14" ry="6" fill="#ff9db1" opacity=".75"/><ellipse cx="228" cy="122" rx="14" ry="6" fill="#ff9db1" opacity=".75"/>
+    <path d="M143 126 Q150 132 157 126" stroke="#ffd9e8" stroke-width="3.5" fill="none" stroke-linecap="round"/>
   </svg></div>
-  <div class="sub">猫耳シルエット＋大きな瞳＋ほっぺ、の王道アニメ可愛い路線。キャラクターとしての愛着は一番湧くタイプ。勉強の相棒というより「ペットがいる」感覚に寄る。</div>
+  <div class="sub">輪郭と猫耳を捨て、大きな瞳＋ほっぺ＋小さな口だけを浮かべた王道アニメ可愛い路線。キャラクターとしての愛着は一番湧くタイプ。勉強の相棒というより「ペットがいる」感覚に寄る。</div>
 </div>
 
 <div class="card" data-face>
   <h2>F. メカレンズ（カメラ・アイリス風）</h2>
   <div><span class="tag">機械っぽい極み</span><span class="tag">クール</span><span class="tag">監視感は強め</span></div>
   <div class="stage" data-state="watch"><svg viewBox="0 0 300 190">
-    <rect x="58" y="26" width="184" height="138" rx="30" fill="#191d24" stroke="#39424f" stroke-width="3"/>
     <g class="gaze">
       <g transform="translate(150 95)">
         <circle r="46" fill="#0b0f14" stroke="#4d5a6a" stroke-width="4"/>
