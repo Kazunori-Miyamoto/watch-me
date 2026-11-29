@@ -12,6 +12,11 @@ body.baymax .title{color:#1a1a1e}
 body.baymax .skinBtn{background:#e9e9e5;color:#66665e}
 body.baymax .skinBtn.sel{background:#dededa;color:#1a1a1e}
 body.baymax #btnStop{background:rgba(0,0,0,.06);color:#66665e}
+body.mike{background:#93cc4f}
+body.mike .title{color:#1d3305}
+body.mike .skinBtn{background:rgba(255,255,255,.35);color:#2c4d0e}
+body.mike .skinBtn.sel{background:rgba(255,255,255,.65);color:#1d3305;box-shadow:0 0 0 2px #ffb84d inset}
+body.mike #btnStop{background:rgba(255,255,255,.35);color:#2c4d0e}
 .screen{display:none;height:100dvh;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center}
 .screen.active{display:flex}
 #btnPlay{font-size:1.6rem;font-weight:700;background:#ffb84d;color:#221a08;border:none;border-radius:999px;padding:24px 54px;cursor:pointer;touch-action:manipulation;box-shadow:0 6px 24px rgba(255,184,77,.35);margin-top:20px}
@@ -84,6 +89,7 @@ function buildSkinRow(){
   document.querySelectorAll(".skinBtn").forEach(b=>b.addEventListener("click",()=>{
     skin=b.dataset.skin;buildSkinRow();mountEyes();
     document.body.classList.toggle("baymax",skin==="baymax");
+    document.body.classList.toggle("mike",skin==="mike");
     setExpr("happy",900);sounds.pop();
   }));
 }
