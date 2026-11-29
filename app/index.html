@@ -206,6 +206,7 @@ a{color:var(--acc)}
     <div class="toggle"><span>終了時の音</span><input type="checkbox" id="setSound"></div>
     <div class="toggle"><span>終了時のバイブ</span><input type="checkbox" id="setVibrate"></div>
     <div class="toggle"><span>ときどき声を出す（約1分に1回・小さな音）</span><input type="checkbox" id="setChirp"></div>
+    <div class="toggle"><span>帽子をかぶせる（C. LEDブロックのとき）</span><input type="checkbox" id="setHat"></div>
     <div class="toggle"><span>夜間モード（音なしを既定に）</span><input type="checkbox" id="setNight"></div>
     <div class="toggle"><span>ベースライン（検出OFF・目なし）</span><input type="checkbox" id="setBaseline"></div>
     <div class="toggle"><span>カメラを常時つないだままにする（再起動が重い端末用）</span><input type="checkbox" id="setKeepTrack"></div>
@@ -230,7 +231,7 @@ a{color:var(--acc)}
 const LS={settings:"wm.settings.v1",calib:"wm.calibration.v1",zones:"wm.zones.v1",sessions:"wm.sessions.v1",daily:"wm.daily.v1",lifelog:"wm.lifelog.v1"};
 const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){alert("保存できませんでした（容量不足の可能性）")}};
-let settings=Object.assign({eyeStyle:"cozmo",sound:true,vibrate:true,focusChirp:true,nightQuiet:false,baseline:false,keepTrack:false,sampleIntervalSec:5,lifelogIntervalSec:60,handModule:false,tags:["FP","イタリア語","読書","仕事"]},load(LS.settings,{}));
+let settings=Object.assign({eyeStyle:"cozmo",hat:false,sound:true,vibrate:true,focusChirp:true,nightQuiet:false,baseline:false,keepTrack:false,sampleIntervalSec:5,lifelogIntervalSec:60,handModule:false,tags:["FP","イタリア語","読書","仕事"]},load(LS.settings,{}));
 let calibration=load(LS.calib,null);
 let zones=load(LS.zones,[]);
 let sessions=load(LS.sessions,[]);
@@ -260,7 +261,8 @@ function eyeSVG(){
       anime:[106,194].map(cx=>`<g class="eyeUnit"><ellipse class="normShape" cx="${cx}" cy="88" rx="17" ry="26" fill="#ffd9e8"/><circle class="normShape" cx="${cx-6}" cy="77" r="6" fill="#fff"/><circle class="normShape" cx="${cx+5}" cy="97" r="3.5" fill="#fff" opacity=".9"/></g><path class="happyUnit" d="M${cx-21} 96 Q${cx} 74 ${cx+21} 96" stroke="#ffd9e8" stroke-width="8" fill="none" stroke-linecap="round" style="display:none"/>`).join("")+`<ellipse cx="66" cy="122" rx="14" ry="6" fill="#ff9db1" opacity=".75"/><ellipse cx="234" cy="122" rx="14" ry="6" fill="#ff9db1" opacity=".75"/>`,
       lens:`<g transform="translate(150 88)"><circle r="47" fill="#0b0f14" stroke="#4d5a6a" stroke-width="4"/><circle class="irisRing" r="35" fill="none" stroke="#67e8f9" stroke-width="3" stroke-dasharray="10 7" opacity=".85"/><g class="eyeUnit"><circle class="normShape" r="14" fill="#67e8f9" style="filter:drop-shadow(0 0 7px rgba(64,255,196,.85))"/><circle class="normShape" r="5" fill="#eafcff"/></g><path class="happyUnit" d="M-17 4 Q0 -15 17 4" stroke="#67e8f9" stroke-width="6" fill="none" stroke-linecap="round" style="display:none"/></g>`
     };
-    return `<svg viewBox="0 0 300 175" width="100%" height="100%"><g class="gazeAll">${defs[st]}</g></svg>`;
+    const hat=(st==="cozmo"&&settings.hat)?`<g><circle cx="150" cy="12" r="6" fill="#e89b3c"/><path d="M84,50 Q150,6 216,50 L216,57 Q150,26 84,57 Z" fill="#ffb84d"/><rect x="62" y="50" width="176" height="10" rx="5" fill="#e89b3c"/></g>`:"";
+    return `<svg viewBox="0 0 300 175" width="100%" height="100%">${hat}<g class="gazeAll">${defs[st]}</g></svg>`;
   }
   if(st==="abstract"){
     return `<svg viewBox="0 0 320 160" width="100%" height="100%">
@@ -587,13 +589,13 @@ function renderHistory(){
 /* ========= 設定 ========= */
 function renderSettings(){
   $("setEyeStyle").value=settings.eyeStyle;$("setSound").checked=settings.sound;$("setVibrate").checked=settings.vibrate;
-  $("setChirp").checked=settings.focusChirp!==false;
+  $("setChirp").checked=settings.focusChirp!==false;$("setHat").checked=!!settings.hat;
   $("setNight").checked=settings.nightQuiet;$("setBaseline").checked=settings.baseline;$("setKeepTrack").checked=settings.keepTrack;
   $("setInterval").value=settings.sampleIntervalSec;$("setLifeInterval").value=settings.lifelogIntervalSec;
 }
 function bindSetting(id,key,parse){$(id).addEventListener("change",e=>{settings[key]=parse?parse(e.target):(e.target.type==="checkbox"?e.target.checked:e.target.value);save(LS.settings,settings);});}
 bindSetting("setEyeStyle","eyeStyle");bindSetting("setSound","sound");bindSetting("setVibrate","vibrate");
-bindSetting("setChirp","focusChirp");
+bindSetting("setChirp","focusChirp");bindSetting("setHat","hat");
 bindSetting("setNight","nightQuiet");bindSetting("setBaseline","baseline");bindSetting("setKeepTrack","keepTrack");
 bindSetting("setInterval","sampleIntervalSec",t=>+t.value);bindSetting("setLifeInterval","lifelogIntervalSec",t=>+t.value);
 $("btnExport").addEventListener("click",()=>{
