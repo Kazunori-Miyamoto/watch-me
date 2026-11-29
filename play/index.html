@@ -6,7 +6,12 @@
 <title>めだまあそび</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;height:100%;background:#0b0b10;color:#f2f2f5;font-family:-apple-system,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;overflow:hidden}
+html,body{margin:0;padding:0;height:100%;background:#0b0b10;color:#f2f2f5;font-family:-apple-system,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;overflow:hidden;transition:background .3s}
+body.baymax{background:#f7f7f5}
+body.baymax .title{color:#1a1a1e}
+body.baymax .skinBtn{background:#e9e9e5;color:#66665e}
+body.baymax .skinBtn.sel{background:#dededa;color:#1a1a1e}
+body.baymax #btnStop{background:rgba(0,0,0,.06);color:#66665e}
 .screen{display:none;height:100dvh;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center}
 .screen.active{display:flex}
 #btnPlay{font-size:1.6rem;font-weight:700;background:#ffb84d;color:#221a08;border:none;border-radius:999px;padding:24px 54px;cursor:pointer;touch-action:manipulation;box-shadow:0 6px 24px rgba(255,184,77,.35);margin-top:20px}
@@ -44,29 +49,26 @@ video{position:fixed;width:2px;height:2px;opacity:.01;left:0;bottom:0}
 const $=id=>document.getElementById(id);
 /* ============ スキン（目のデザイン） ============ */
 const SKINS={
-  cozmo:{name:"LEDブロック",unit:cx=>`<rect x="${cx-30}" y="62" width="60" height="76" rx="17" fill="#39ff6a"/><circle cx="${cx-11}" cy="84" r="8" fill="#d8ffe4" opacity=".9"/>`,
-    happy:cx=>`<path d="M${cx-32} 118 Q${cx} 82 ${cx+32} 118" stroke="#39ff6a" stroke-width="13" fill="none" stroke-linecap="round"/>`,cheek:false,star:"#ffffff"},
-  eve:{name:"スリーク",unit:cx=>`<ellipse cx="${cx}" cy="100" rx="34" ry="20" fill="#6ec6ff"/>`,
-    happy:cx=>`<path d="M${cx-30} 110 Q${cx} 84 ${cx+30} 110" stroke="#6ec6ff" stroke-width="11" fill="none" stroke-linecap="round"/>`,cheek:false,star:"#ffffff"},
-  emo:{name:"スクリーン",unit:cx=>`<rect x="${cx-25}" y="56" width="50" height="84" rx="25" fill="#43ffd8"/><circle cx="${cx+13}" cy="76" r="8" fill="#eafffa"/>`,
-    happy:cx=>`<path d="M${cx-27} 118 Q${cx} 84 ${cx+27} 118" stroke="#43ffd8" stroke-width="12" fill="none" stroke-linecap="round"/>`,cheek:true,star:"#ffffff"},
-  minimal:{name:"まる線",unit:cx=>`<circle cx="${cx}" cy="100" r="17" fill="#e8e4da"/>`,line:true,
-    happy:cx=>`<path d="M${cx-20} 108 Q${cx} 86 ${cx+20} 108" stroke="#e8e4da" stroke-width="8" fill="none" stroke-linecap="round"/>`,cheek:false,star:"#e8e4da"},
-  anime:{name:"アニメ瞳",unit:cx=>`<ellipse cx="${cx}" cy="98" rx="21" ry="32" fill="#ffd9e8"/><circle cx="${cx-7}" cy="84" r="7" fill="#fff"/><circle cx="${cx+6}" cy="110" r="4" fill="#fff" opacity=".9"/>`,
-    happy:cx=>`<path d="M${cx-24} 106 Q${cx} 80 ${cx+24} 106" stroke="#ffd9e8" stroke-width="10" fill="none" stroke-linecap="round"/>`,cheek:true,star:"#ffffff"},
-  lens:{name:"メカレンズ",single:true,unit:cx=>`<circle cx="${cx}" cy="100" r="52" fill="#0b0f14" stroke="#4d5a6a" stroke-width="5"/><circle cx="${cx}" cy="100" r="38" fill="none" stroke="#67e8f9" stroke-width="3" stroke-dasharray="10 7" opacity=".85"/><circle cx="${cx}" cy="100" r="16" fill="#67e8f9"/><circle cx="${cx}" cy="100" r="6" fill="#eafcff"/>`,
-    happy:cx=>`<path d="M${cx-20} 108 Q${cx} 88 ${cx+20} 108" stroke="#67e8f9" stroke-width="8" fill="none" stroke-linecap="round"/>`,cheek:false,star:"#ffffff"}
+  cozmo:{name:"LEDブロック",unit:cx=>`<rect x="${cx-26}" y="58" width="52" height="62" rx="11" fill="#52ff7a" style="filter:drop-shadow(0 0 7px rgba(64,255,128,.8))"/>`,
+    happy:cx=>`<path d="M${cx-28} 112 Q${cx} 84 ${cx+28} 112" stroke="#52ff7a" stroke-width="11" fill="none" stroke-linecap="round"/>`,star:"#ffffff"},
+  eve:{name:"スリーク",unit:(cx,i)=>`<ellipse cx="${cx}" cy="90" rx="29" ry="17" fill="#6ec6ff" transform="rotate(${i?-8:8} ${cx} 90)" style="filter:drop-shadow(0 0 7px rgba(96,200,255,.9))"/>`,
+    happy:cx=>`<path d="M${cx-28} 100 Q${cx} 78 ${cx+28} 100" stroke="#6ec6ff" stroke-width="9" fill="none" stroke-linecap="round"/>`,star:"#ffffff"},
+  emo:{name:"スクリーン",unit:cx=>`<rect x="${cx-21}" y="52" width="42" height="66" rx="21" fill="#43ffd8" style="filter:drop-shadow(0 0 7px rgba(64,255,196,.85))"/><circle cx="${cx+13}" cy="68" r="7" fill="#eafffa"/>`,
+    happy:cx=>`<path d="M${cx-24} 110 Q${cx} 82 ${cx+24} 110" stroke="#43ffd8" stroke-width="10" fill="none" stroke-linecap="round"/>`,star:"#ffffff"},
+  baymax:{name:"ベイマックス",unit:cx=>`<circle cx="${cx}" cy="88" r="14" fill="#26241f"/>`,line:true,happyMode:"ellipse",
+    happy:cx=>``,star:"#26241f"},
+  anime:{name:"アニメ瞳",unit:cx=>`<ellipse cx="${cx}" cy="88" rx="17" ry="26" fill="#ffd9e8"/><circle cx="${cx-6}" cy="77" r="6" fill="#fff"/><circle cx="${cx+5}" cy="97" r="3.5" fill="#fff" opacity=".9"/>`,
+    happy:cx=>`<path d="M${cx-21} 96 Q${cx} 74 ${cx+21} 96" stroke="#ffd9e8" stroke-width="8" fill="none" stroke-linecap="round"/>`,star:"#ffffff"},
+  lens:{name:"メカレンズ",single:true,unit:cx=>`<g transform="translate(150 88)"><circle r="47" fill="#0b0f14" stroke="#4d5a6a" stroke-width="4"/><circle r="35" fill="none" stroke="#67e8f9" stroke-width="3" stroke-dasharray="10 7" opacity=".85"/><circle r="14" fill="#67e8f9" style="filter:drop-shadow(0 0 7px rgba(64,255,196,.85))"/><circle r="5" fill="#eafcff"/></g>`,
+    happy:()=>`<g transform="translate(150 88)"><path d="M-17 4 Q0 -15 17 4" stroke="#67e8f9" stroke-width="6" fill="none" stroke-linecap="round"/></g>`,star:"#ffffff"}
 };
 let skin="cozmo";
 function eyeSVG(){
   const s=SKINS[skin];
-  const centers=s.single?[150]:[102,198];
-  const units=centers.map(cx=>`<g class="unit"><g class="normG">${s.unit(cx)}</g><g class="happyG" style="display:none">${s.happy(cx)}</g><path class="star" d="M${cx+6} 92 l3.5 7 7 3.5 -7 3.5 -3.5 7 -3.5 -7 -7 -3.5 7 -3.5 Z" fill="${s.star}" style="display:none"/></g>`).join("");
-  const line=s.line?`<line x1="102" y1="100" x2="198" y2="100" stroke="#e8e4da" stroke-width="6" stroke-linecap="round"/>`:"";
-  return `<svg viewBox="0 0 300 200">
-    <ellipse class="cheek" cx="52" cy="142" rx="17" ry="8" fill="#ff9db1" opacity="${s.cheek?0.55:0}"/>
-    <ellipse class="cheek" cx="248" cy="142" rx="17" ry="8" fill="#ff9db1" opacity="${s.cheek?0.55:0}"/>
-    <g class="gazeG">${line}${units}</g></svg>`;
+  const centers=s.single?[150]:[106,194];
+  const units=centers.map((cx,i)=>`<g class="unit"><g class="normG">${s.unit(cx,i)}</g><g class="happyG" style="display:none">${s.happy(cx)}</g><path class="star" d="M${cx+6} 92 l3.5 7 7 3.5 -7 3.5 -3.5 7 -3.5 -7 -7 -3.5 7 -3.5 Z" fill="${s.star}" style="display:none"/></g>`).join("");
+  const line=s.line?`<line x1="102" y1="88" x2="198" y2="88" stroke="#26241f" stroke-width="6" stroke-linecap="round"/>`:"";
+  return `<svg viewBox="0 0 300 200"><g class="gazeG">${line}${units}</g></svg>`;
 }
 function mountEyes(){
   $("startStage").innerHTML=eyeSVG();
@@ -74,13 +76,15 @@ function mountEyes(){
 }
 function buildSkinRow(){
   $("skinRow").innerHTML=Object.keys(SKINS).map(k=>{
-    const s=SKINS[k];const centers=s.single?[150]:[102,198];
-    const units=centers.map(cx=>s.unit(cx)).join("");
-    const line=s.line?`<line x1="102" y1="100" x2="198" y2="100" stroke="#e8e4da" stroke-width="6" stroke-linecap="round"/>`:"";
+    const s=SKINS[k];const centers=s.single?[150]:[106,194];
+    const units=centers.map((cx,i)=>s.unit(cx,i)).join("");
+    const line=s.line?`<line x1="102" y1="88" x2="198" y2="88" stroke="#26241f" stroke-width="6" stroke-linecap="round"/>`:"";
     return `<button class="skinBtn${k===skin?" sel":""}" data-skin="${k}"><svg viewBox="40 30 220 140">${line}${units}</svg>${s.name}</button>`;
   }).join("");
   document.querySelectorAll(".skinBtn").forEach(b=>b.addEventListener("click",()=>{
-    skin=b.dataset.skin;buildSkinRow();mountEyes();setExpr("happy",900);sounds.pop();
+    skin=b.dataset.skin;buildSkinRow();mountEyes();
+    document.body.classList.toggle("baymax",skin==="baymax");
+    setExpr("happy",900);sounds.pop();
   }));
 }
 const gaze={tx:0,ty:0,x:0,y:0,scale:1,tScale:1};
@@ -102,10 +106,14 @@ function renderEyes(now){
     if(blink)sy=0.1; else if(sleepy)sy=0.45;
     u.style.transform="scaleY("+sy+")";
   });
-  document.querySelectorAll(".normG").forEach(a=>a.style.display=(happy||sparkle)?"none":"");
-  document.querySelectorAll(".happyG").forEach(a=>a.style.display=(happy||sparkle)?"":"none");
+  const ellipseMode=SKINS[skin].happyMode==="ellipse";
+  document.querySelectorAll(".normG").forEach(a=>{
+    a.style.display=(!ellipseMode&&(happy||sparkle))?"none":"";
+    a.style.transformBox="fill-box";a.style.transformOrigin="center";
+    a.style.transform=(ellipseMode&&(happy||sparkle))?"scale(1.45,0.42)":"";
+  });
+  document.querySelectorAll(".happyG").forEach(a=>a.style.display=(!ellipseMode&&(happy||sparkle))?"":"none");
   document.querySelectorAll(".star").forEach(a=>a.style.display=sparkle?"":"none");
-  document.querySelectorAll(".cheek").forEach(a=>{if(SKINS[skin].cheek||happy||sparkle)a.setAttribute("opacity",(happy||sparkle)?".8":(SKINS[skin].cheek?".55":"0"));});
   if(expr!=="normal"&&now>exprUntil)expr="normal";
 }
 /* ============ 音 ============ */
