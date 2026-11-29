@@ -22,6 +22,9 @@ select,input[type=text]{background:#1e1e26;color:var(--txt);border:none;border-r
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .toggle{display:flex;justify-content:space-between;align-items:center;padding:10px 0;gap:10px}
 .statusBig{font-size:1.5rem;font-weight:700;line-height:1.5}
+.mmEyes{display:flex;align-items:center;justify-content:center;padding:6px 0 0}
+.mmEyes svg{width:min(78vw,380px);height:auto;display:block}
+.mmEyes.alertEyes svg{filter:drop-shadow(0 0 14px rgba(255,107,107,.8))}
 .alert{display:none;background:var(--danger);color:#2a0808;border-radius:14px;padding:14px 16px;font-weight:700;margin:12px 0}
 .alert.show{display:block}
 .seg{display:flex;gap:10px;padding:8px 0;font-size:.9rem}
@@ -37,12 +40,13 @@ h1{font-size:1.3rem} h2{font-size:1.05rem;margin:.4em 0}
 <div class="privacy">🔒 みまもり: 映像は端末内だけ・保存しません。残るのは「在室/姿勢/動き」の分類と時刻だけです</div>
 
 <section id="view-home" class="view active">
-  <h1>🧒🐕 みまもり（子ども・ペット）</h1>
-  <p class="sub">watch-me の観察エンジンの応用。スマホを部屋の隅に置いて、間欠サンプリングで様子を分類だけに畳んで記録します。</p>
+  <div class="mmEyes" id="mmMascot"></div>
+  <h1 style="text-align:center">みまもり（子ども・ペット）</h1>
+  <p class="sub">watch-me の観察エンジンの応用。スマホを部屋の隅に置いて、間欠サンプリングで様子を分類だけに畳んで記録します。見守り担当は帽子の目玉です。</p>
   <div class="card">
-    <h2>検知のしかた（正直な限界つき）</h2>
-    <p class="small">👦 子ども: 姿勢モデルで「在室 / 立つ・座る・横になる / 動き」を判定。転倒の<b>疑い</b>（急に横になって静止）も拾いますが、医療・安全を保証するものではありません。<br>
-    🐕 ペット: 人間用の姿勢モデルでは犬を検知できないため、<b>画面の動き（差分）</b>で「どの場所でどれくらい動いたか」だけを見ます。姿勢・個体識別・「いる/いない」の断定はできません（動かない＝寝ているか画角外か区別できない）。</p>
+    <h2>検知のしかた（調査で分かったこと）</h2>
+    <p class="small">👦 子ども: 姿勢モデル（高精度版に切替済み）で「在室 / 立つ・座る・横になる / 動き」を判定。転倒の<b>疑い</b>（急に横になって静止）も拾いますが、医療・安全を保証するものではありません。なお調査では、乳児（0〜1歳）は体型比が大人と違い、汎用姿勢モデルの精度が大きく落ちることが論文で確認されています（子ども専用モデルは研究用しかなくWeb実装は存在しない）。幼児以降は粗い分類なら実用範囲です。<br>
+    🐕 ペット: 犬・猫の<b>検知モデル</b>（物体検出）で「いる場所（ゾーン）」が分かるようになりました＋動き検知の併用。ペット専用の<b>姿勢</b>モデル（AP-10Kで学習したRTMPose、17点・Apache-2.0）は実在しますが、検出器とセットで27MB超＋ブラウザ実行基盤の載せ替えが必要なため、次フェーズ候補として保留中です。</p>
   </div>
   <div class="card">
     <h2>設定</h2>
@@ -68,7 +72,8 @@ h1{font-size:1.3rem} h2{font-size:1.05rem;margin:.4em 0}
 
 <section id="view-watch" class="view">
   <div class="alert" id="alertBox"></div>
-  <div class="card">
+  <div class="mmEyes" id="mmEyes"></div>
+  <div class="card" style="text-align:center">
     <div class="small">見守り中… <span id="watchClock"></span>（次回チェック <span id="nextIn">-</span>）</div>
     <div id="statChild" class="statusBig">👦 -</div>
     <div id="statPet" class="statusBig">🐕 -</div>
@@ -106,7 +111,7 @@ let zones=load(LS.zones,[]);
 function show(name){document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));$("view-"+name).classList.add("active");window.scrollTo(0,0);
   document.querySelector(".privacy").style.display=(name==="watch")?"none":"";}
 /* ---------- カメラ ---------- */
-let stream=null,poseLM=null,visionMod=null,modelReady=false;
+let stream=null,poseLM=null,visionMod=null,modelReady=false,objDet=null,petModelState="idle";
 const video=$("workVideo");
 async function camStart(){
   if(stream&&video.srcObject&&video.readyState>=2)return true;
@@ -117,14 +122,44 @@ async function camStart(){
   return video.readyState>=2;
 }
 function camStop(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;}}
+let visionSet=null;
+async function getVision(){
+  if(visionSet)return visionSet;
+  visionMod=await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs");
+  visionSet=await visionMod.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+  return visionSet;
+}
 async function loadModels(){
   if(modelReady)return true;
   try{
-    visionMod=await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs");
-    const vision=await visionMod.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
-    poseLM=await visionMod.PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",delegate:"GPU"},runningMode:"IMAGE",numPoses:2});
+    const vision=await getVision();
+    poseLM=await visionMod.PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task",delegate:"GPU"},runningMode:"IMAGE",numPoses:2});
     modelReady=true;return true;
   }catch(e){console.warn(e);return false;}
+}
+async function loadPetDetector(){
+  if(objDet)return true; if(petModelState==="fail")return false;
+  try{
+    const vision=await getVision();
+    objDet=await visionMod.ObjectDetector.createFromOptions(vision,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite",delegate:"GPU"},runningMode:"IMAGE",maxResults:6,scoreThreshold:0.35});
+    petModelState="ok";return true;
+  }catch(e){console.warn(e);petModelState="fail";return false;}
+}
+function classifyPet(){
+  if(!objDet)return null;
+  let res=null;try{res=objDet.detect(video);}catch(e){}
+  if(!res||!res.detections)return null;
+  let best=null;
+  for(const d of res.detections){
+    const c=d.categories&&d.categories[0];
+    if(!c||(c.categoryName!=="dog"&&c.categoryName!=="cat"))continue;
+    if(!best||c.score>best.score)best={score:c.score,kind:c.categoryName,bb:d.boundingBox};
+  }
+  if(!best||!best.bb)return null;
+  const vw=video.videoWidth||640,vh=video.videoHeight||480;
+  const cx=(best.bb.originX+best.bb.width/2)/vw, cy=(best.bb.originY+best.bb.height/2)/vh;
+  let zone=null;for(const z of zones){if(cx>=z.x0&&cx<=z.x1&&cy>=z.y0&&cy<=z.y1){zone=z.name;break;}}
+  return{kind:best.kind,score:best.score,cx,cy,zone};
 }
 /* ---------- 動き検知（ペット用） ---------- */
 const dctx=$("diffCanvas").getContext("2d",{willReadFrequently:true});
@@ -165,8 +200,26 @@ function classifyChild(){
   else posture="座っている";
   let zone=null,best=0;
   for(const z of zones){if(hip.x>=z.x0&&hip.x<=z.x1&&hip.y>=z.y0&&hip.y<=z.y1){zone=z.name;break;}}
-  return{present:true,posture,hipY:hip.y,noseY:nose.y,zone};
+  return{present:true,posture,hipY:hip.y,hipX:hip.x,noseY:nose.y,zone};
 }
+/* ---------- 帽子の目玉（watch-meのCと共通デザイン） ---------- */
+const mmGaze={tx:0,ty:0,x:0,y:0,happyUntil:0};
+function mmEyeSVG(){
+  const unit=(cx)=>'<g class="mmUnit"><rect class="mmEyeRect" x="'+(cx-22)+'" y="86" width="44" height="62" rx="15" fill="#39ff6a"/><circle cx="'+(cx-7)+'" cy="103" r="5.5" fill="#baffd2" opacity=".85"/></g>';
+  return '<svg viewBox="0 0 300 190"><g class="mmHat"><circle cx="150" cy="14" r="8" fill="#e89b3c"/><path d="M74,46 Q150,-16 226,46 L226,56 Q150,22 74,56 Z" fill="#ffb84d"/><rect x="52" y="48" width="196" height="12" rx="6" fill="#e89b3c"/></g><g class="mmGazeG">'+unit(105)+unit(195)+"</g></svg>";
+}
+$("mmMascot").innerHTML=mmEyeSVG();
+$("mmEyes").innerHTML=mmEyeSVG();
+(function mmLoop(){
+  const now=performance.now();
+  const blink=(now%3400)<110;
+  const happy=now<mmGaze.happyUntil;
+  mmGaze.x+=(mmGaze.tx-mmGaze.x)*0.08; mmGaze.y+=(mmGaze.ty-mmGaze.y)*0.08;
+  document.querySelectorAll(".mmGazeG").forEach(g=>{g.style.transform="translate("+mmGaze.x.toFixed(1)+"px,"+mmGaze.y.toFixed(1)+"px)";});
+  document.querySelectorAll(".mmUnit").forEach(u=>{u.style.transformBox="fill-box";u.style.transformOrigin="center";u.style.transform="scaleY("+(blink||happy?0.12:1)+")";});
+  if(!happy&&Math.random()<0.004){mmGaze.tx=(Math.random()*44-22);mmGaze.ty=(Math.random()*14-7);}
+  requestAnimationFrame(mmLoop);
+})();
 /* ---------- 見守りループ ---------- */
 let W=null;
 function beep(freq,dur,delay){
@@ -177,9 +230,11 @@ function beep(freq,dur,delay){
 }
 function alertFire(kind,msg){
   const box=$("alertBox");box.textContent="⚠ "+msg;box.classList.add("show");
+  $("mmEyes").classList.add("alertEyes");
+  document.querySelectorAll(".mmEyeRect").forEach(r=>r.setAttribute("fill","#ff6b6b"));
   if($("alSound").checked){beep(880,.2,0);beep(880,.2,.3);beep(1174,.3,.6);}
   pushEvent("⚠ "+kind,msg);
-  clearTimeout(alertFire.t);alertFire.t=setTimeout(()=>box.classList.remove("show"),30000);
+  clearTimeout(alertFire.t);alertFire.t=setTimeout(()=>{box.classList.remove("show");$("mmEyes").classList.remove("alertEyes");document.querySelectorAll(".mmEyeRect").forEach(r=>r.setAttribute("fill","#39ff6a"));},30000);
 }
 function getLog(){return load(LS.log,{});}
 function pushSegment(subject,label,detail){
@@ -207,9 +262,9 @@ async function takeSample(){
   const ok=await camStart();
   if(!ok){$("statDetail").textContent="カメラを起動できませんでした";scheduleNext();return;}
   const useChild=$("tgtChild").checked,usePet=$("tgtPet").checked;
-  let child=null,mot=null;
+  let child=null,mot=null,pet=null;
   if(useChild&&modelReady)child=classifyChild();
-  if(usePet)mot=motionLevels();
+  if(usePet){pet=classifyPet();mot=motionLevels();}
   if(!W.keepTrack)camStop();
   const now=Date.now();
   /* 子ども */
@@ -239,21 +294,32 @@ async function takeSample(){
     }
     if(W.lastMoveAt&&now-W.lastMoveAt<30*60*1000)W.stillAlerted=false;
   }
-  /* ペット（動き） */
+  /* ペット（犬猫の検知＋動き） */
   if(usePet&&mot){
     const TH=6;
     let top=null,topV=0;
     for(const n in mot.zones){if(mot.zones[n]>topV){topV=mot.zones[n];top=n;}}
     const activeZone=topV>TH?top:null;
     const activeGlobal=mot.global>TH;
-    if(activeZone){pushSegment("pet","動いている",activeZone);$("statPet").textContent="🐕 動いている（"+activeZone+"）";}
-    else if(activeGlobal){pushSegment("pet","動いている","画面全体");$("statPet").textContent="🐕 動いている";}
-    else{pushSegment("pet","静か（寝ている/画角外）","");$("statPet").textContent="🐕 静か（寝ている・画角外のどちらか）";}
     const isActive=!!(activeZone||activeGlobal);
+    const icon=pet&&pet.kind==="cat"?"🐈":"🐕";
+    if(pet){
+      const where=pet.zone||activeZone||"画面内";
+      if(isActive){pushSegment("pet","いる・動いている",where);$("statPet").textContent=icon+" いる・動いている（"+where+"）";mmGaze.happyUntil=performance.now()+600;}
+      else{pushSegment("pet","いる・静か",where);$("statPet").textContent=icon+" いる・静か（"+where+"）";}
+      mmGaze.tx=(pet.cx-0.5)*54;mmGaze.ty=(pet.cy-0.45)*22;
+    }else if(isActive){
+      pushSegment("pet","動きあり（犬猫かは不明）",activeZone||"画面全体");
+      $("statPet").textContent="🐕 動きあり（犬猫かは不明）";
+    }else{
+      pushSegment("pet","静か（寝ている/画角外）","");
+      $("statPet").textContent="🐕 静か（寝ている・画角外のどちらか）";
+    }
     if($("alPetMove").checked&&isActive&&!W.petActive){alertFire("ペットの動き","ペットが動き始めました"+(activeZone?"（"+activeZone+"）":""));}
     W.petActive=isActive;
-    $("statDetail").textContent="動き量: 全体 "+mot.global.toFixed(1)+(top?" / 最大 "+top+" "+topV.toFixed(1):"");
+    $("statDetail").textContent="動き量: 全体 "+mot.global.toFixed(1)+(top?" / 最大 "+top+" "+topV.toFixed(1):"")+(petModelState==="fail"?" / 犬猫の検知モデルは読み込めず動き検知のみ":"");
   }
+  if(child&&child.present){mmGaze.tx=(child.hipX-0.5)*54;}
   $("watchClock").textContent=hm(now);
   scheduleNext();
 }
@@ -270,6 +336,7 @@ $("btnStart").addEventListener("click",async()=>{
   const okCam=await camStart();
   if(!okCam){alert("カメラを使えませんでした。ブラウザの許可を確認してください。");$("btnStart").disabled=false;$("btnStart").textContent="▶ 見守りを開始";return;}
   if($("tgtChild").checked)await loadModels();
+  if($("tgtPet").checked)await loadPetDetector();
   W={stopped:false,keepTrack:false,lastHip:null,lastMoveAt:Date.now(),prevPosture:null,fallCand:null,fallAlerted:false,stillAlerted:false,petActive:false,countId:null};
   prevGray=null;
   show("watch");renderTimelines();
