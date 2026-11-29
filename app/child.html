@@ -107,7 +107,7 @@ let zones=load(LS.zones,null)||load("wm_mm_zones",[]);
 function show(name){document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));$("view-"+name).classList.add("active");window.scrollTo(0,0);
   document.querySelector(".privacy").style.display=(name==="watch")?"none":"";}
 /* ---------- カメラ ---------- */
-let stream=null,poseLM=null,visionMod=null,modelReady=false,objDet=null,petModelState="idle";
+let stream=null,poseLM=null,faceLM=null,visionMod=null,modelReady=false,objDet=null,petModelState="idle";
 const video=$("workVideo");
 async function camStart(){
   if(stream&&video.srcObject&&video.readyState>=2)return true;
@@ -130,6 +130,7 @@ async function loadModels(){
   try{
     const vision=await getVision();
     poseLM=await visionMod.PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task",delegate:"GPU"},runningMode:"IMAGE",numPoses:2});
+    try{faceLM=await visionMod.FaceLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",delegate:"GPU"},runningMode:"IMAGE",numFaces:2});}catch(e){faceLM=null;}
     modelReady=true;return true;
   }catch(e){console.warn(e);return false;}
 }
@@ -186,17 +187,20 @@ function classifyChild(){
   let res=null;try{res=poseLM.detect(video);}catch(e){}
   if(!res||!res.landmarks||!res.landmarks.length)return{present:false};
   const lm=res.landmarks[0];
-  const vis=i=>lm[i]&&(lm[i].visibility===undefined||lm[i].visibility>0.4);
-  if(!vis(0)||!vis(23)||!vis(24))return{present:false};
-  const nose=lm[0],sh={x:(lm[11].x+lm[12].x)/2,y:(lm[11].y+lm[12].y)/2},hip={x:(lm[23].x+lm[24].x)/2,y:(lm[23].y+lm[24].y)/2};
-  const dx=Math.abs(hip.x-sh.x),dy=Math.abs(hip.y-sh.y);
-  let posture="不明";
-  if(dx>dy*1.15)posture="横になっている";
-  else if(hip.y<0.68)posture="立っている";
-  else posture="座っている";
-  let zone=null,best=0;
+  const vis=(i,th)=>lm[i]&&(lm[i].visibility===undefined||lm[i].visibility>(th===undefined?0.4:th));
+  const hasSh=vis(11,0.3)&&vis(12,0.3),hasHip=vis(23,0.3)&&vis(24,0.3);
+  if(!hasSh&&!hasHip&&!vis(0,0.3))return{present:false};
+  const nose=lm[0],sh={x:(lm[11].x+lm[12].x)/2,y:(lm[11].y+lm[12].y)/2},hip=hasHip?{x:(lm[23].x+lm[24].x)/2,y:(lm[23].y+lm[24].y)/2}:sh;
+  let posture="いる（上半身のみ）";
+  if(hasSh&&hasHip){
+    const dx=Math.abs(hip.x-sh.x),dy=Math.abs(hip.y-sh.y);
+    if(dx>dy*1.15)posture="横になっている";
+    else if(hip.y<0.68)posture="立っている";
+    else posture="座っている";
+  }
+  let zone=null;
   for(const z of zones){if(hip.x>=z.x0&&hip.x<=z.x1&&hip.y>=z.y0&&hip.y<=z.y1){zone=z.name;break;}}
-  return{present:true,posture,hipY:hip.y,hipX:hip.x,noseY:nose.y,zone};
+  return{present:true,posture,hipY:hip.y,hipX:hip.x,noseY:nose.y,zone,via:"姿勢"};
 }
 /* ---------- 帽子の目玉（watch-meのCと共通デザイン） ---------- */
 const mmGaze={tx:0,ty:0,x:0,y:0,happyUntil:0};
@@ -260,6 +264,9 @@ async function takeSample(){
   const useChild=true,usePet=false;
   let child=null,mot=null,pet=null;
   if(useChild&&modelReady)child=classifyChild();
+  if(useChild&&(!child||!child.present)&&faceLM){
+    try{const fr=faceLM.detect(video);if(fr&&fr.faceLandmarks&&fr.faceLandmarks.length){const fl=fr.faceLandmarks[0];child={present:true,posture:"いる（顔で検知）",hipX:fl[1]?fl[1].x:0.5,hipY:0.4,zone:null,via:"顔"};}}catch(e){}
+  }
   if(usePet){pet=classifyPet();mot=motionLevels();}
   if(!W.keepTrack)camStop();
   const now=Date.now();
@@ -269,6 +276,7 @@ async function takeSample(){
       const label=child.posture+(child.zone?"（"+child.zone+"）":"");
       pushSegment("child",label,"");
       $("statChild").textContent="👦 "+label;
+      $("statDetail").textContent="検知方法: "+(child.via||"姿勢");
       const moved=W.lastHip&&Math.abs(child.hipY-W.lastHip)>0.03;
       if(moved)W.lastMoveAt=now;
       W.lastHip=child.hipY;
