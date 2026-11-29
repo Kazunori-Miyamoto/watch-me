@@ -191,7 +191,7 @@ a{color:var(--acc)}
   <h1>⚙ 設定</h1>
   <div class="card">
     <div class="toggle"><span>目のスタイル</span>
-      <select id="setEyeStyle"><option value="realistic">リアル寄り（白目＋瞳）</option><option value="abstract">抽象寄り（ドット）</option></select></div>
+      <select id="setEyeStyle"><option value="cozmo">C. LEDブロック（Cozmo風）</option><option value="eve">A. スリーク（EVE風）</option><option value="emo">B. フェイススクリーン（EMO風）</option><option value="minimal">D. まる線ミニマル</option><option value="anime">E. アニメ瞳</option><option value="lens">F. メカレンズ</option><option value="realistic">旧: リアル寄り（白目＋瞳）</option><option value="abstract">旧: 抽象寄り（ドット）</option></select></div>
     <div class="toggle"><span>終了時の音</span><input type="checkbox" id="setSound"></div>
     <div class="toggle"><span>終了時のバイブ</span><input type="checkbox" id="setVibrate"></div>
     <div class="toggle"><span>夜間モード（音なしを既定に）</span><input type="checkbox" id="setNight"></div>
@@ -218,7 +218,7 @@ a{color:var(--acc)}
 const LS={settings:"wm.settings.v1",calib:"wm.calibration.v1",zones:"wm.zones.v1",sessions:"wm.sessions.v1",daily:"wm.daily.v1",lifelog:"wm.lifelog.v1"};
 const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){alert("保存できませんでした（容量不足の可能性）")}};
-let settings=Object.assign({eyeStyle:"realistic",sound:true,vibrate:true,nightQuiet:false,baseline:false,keepTrack:false,sampleIntervalSec:5,lifelogIntervalSec:60,handModule:false,tags:["FP","イタリア語","読書","仕事"]},load(LS.settings,{}));
+let settings=Object.assign({eyeStyle:"cozmo",sound:true,vibrate:true,nightQuiet:false,baseline:false,keepTrack:false,sampleIntervalSec:5,lifelogIntervalSec:60,handModule:false,tags:["FP","イタリア語","読書","仕事"]},load(LS.settings,{}));
 let calibration=load(LS.calib,null);
 let zones=load(LS.zones,[]);
 let sessions=load(LS.sessions,[]);
@@ -233,9 +233,23 @@ function show(name){document.querySelectorAll(".view").forEach(v=>v.classList.re
 document.querySelectorAll("[data-nav]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.nav)));
 
 /* ========= 目 ========= */
-const eye={tx:0,ty:0,x:0,y:0,lid:1,blinkT:0,nextBlink:2000+Math.random()*3000,nextSac:1200,sleepy:0,raf:null,lastTs:0};
+const eye={tx:0,ty:0,x:0,y:0,lid:1,blinkT:0,nextBlink:2000+Math.random()*3000,nextSac:1200,sleepy:0,raf:null,lastTs:0,happy:false,squint:0,dist:1,lastDir:1,ring:0};
+const NEW_STYLES=["cozmo","eve","emo","minimal","anime","lens"];
 function eyeSVG(){
-  if(settings.eyeStyle==="abstract"){
+  const st=settings.eyeStyle;
+  if(NEW_STYLES.includes(st)){
+    // 輪郭なし: 目だけを浮かべる（スマホ本体が枠）。gazeAll=視線移動, eyeUnit=まばたき/眠気, happyUnit=完了の細目
+    const defs={
+      cozmo:[106,194].map(cx=>`<g class="eyeUnit"><rect class="normShape" x="${cx-26}" y="58" width="52" height="62" rx="11" fill="#52ff7a" style="filter:drop-shadow(0 0 7px rgba(64,255,128,.8))"/></g><path class="happyUnit" d="M${cx-28} 112 Q${cx} 84 ${cx+28} 112" stroke="#52ff7a" stroke-width="11" fill="none" stroke-linecap="round" style="display:none"/>`).join(""),
+      eve:[106,194].map((cx,i)=>`<g class="eyeUnit"><ellipse class="normShape" cx="${cx}" cy="90" rx="29" ry="17" fill="#6ec6ff" transform="rotate(${i?-8:8} ${cx} 90)" style="filter:drop-shadow(0 0 7px rgba(96,200,255,.9))"/></g><path class="happyUnit" d="M${cx-28} 100 Q${cx} 78 ${cx+28} 100" stroke="#6ec6ff" stroke-width="9" fill="none" stroke-linecap="round" style="display:none"/>`).join(""),
+      emo:[106,194].map(cx=>`<g class="eyeUnit"><rect class="normShape" x="${cx-21}" y="52" width="42" height="66" rx="21" fill="#43ffd8" style="filter:drop-shadow(0 0 7px rgba(64,255,196,.85))"/><circle class="normShape" cx="${cx+13}" cy="68" r="7" fill="#eafffa"/></g><path class="happyUnit" d="M${cx-24} 110 Q${cx} 82 ${cx+24} 110" stroke="#43ffd8" stroke-width="10" fill="none" stroke-linecap="round" style="display:none"/>`).join("")+`<ellipse cx="70" cy="140" rx="15" ry="6" fill="#ff9db1" opacity=".55"/><ellipse cx="230" cy="140" rx="15" ry="6" fill="#ff9db1" opacity=".55"/>`,
+      minimal:`<line x1="102" y1="88" x2="198" y2="88" stroke="#e8e4da" stroke-width="6" stroke-linecap="round"/>`+[102,198].map(cx=>`<g class="eyeUnit"><circle class="normShape" cx="${cx}" cy="88" r="14" fill="#e8e4da"/></g><path class="happyUnit" d="M${cx-17} 96 Q${cx} 78 ${cx+17} 96" stroke="#e8e4da" stroke-width="6" fill="none" stroke-linecap="round" style="display:none"/>`).join(""),
+      anime:[106,194].map(cx=>`<g class="eyeUnit"><ellipse class="normShape" cx="${cx}" cy="88" rx="17" ry="26" fill="#ffd9e8"/><circle class="normShape" cx="${cx-6}" cy="77" r="6" fill="#fff"/><circle class="normShape" cx="${cx+5}" cy="97" r="3.5" fill="#fff" opacity=".9"/></g><path class="happyUnit" d="M${cx-21} 96 Q${cx} 74 ${cx+21} 96" stroke="#ffd9e8" stroke-width="8" fill="none" stroke-linecap="round" style="display:none"/>`).join("")+`<ellipse cx="66" cy="122" rx="14" ry="6" fill="#ff9db1" opacity=".75"/><ellipse cx="234" cy="122" rx="14" ry="6" fill="#ff9db1" opacity=".75"/>`,
+      lens:`<g transform="translate(150 88)"><circle r="47" fill="#0b0f14" stroke="#4d5a6a" stroke-width="4"/><circle class="irisRing" r="35" fill="none" stroke="#67e8f9" stroke-width="3" stroke-dasharray="10 7" opacity=".85"/><g class="eyeUnit"><circle class="normShape" r="14" fill="#67e8f9" style="filter:drop-shadow(0 0 7px rgba(64,255,196,.85))"/><circle class="normShape" r="5" fill="#eafcff"/></g><path class="happyUnit" d="M-17 4 Q0 -15 17 4" stroke="#67e8f9" stroke-width="6" fill="none" stroke-linecap="round" style="display:none"/></g>`
+    };
+    return `<svg viewBox="0 0 300 175" width="100%" height="100%"><g class="gazeAll">${defs[st]}</g></svg>`;
+  }
+  if(st==="abstract"){
     return `<svg viewBox="0 0 320 160" width="100%" height="100%">
       ${[80,240].map(cx=>`<g>
         <circle cx="${cx}" cy="80" r="52" fill="#23232e" stroke="#3a3a4c" stroke-width="3"/>
@@ -272,6 +286,17 @@ function eyeLoop(ts){
   // サッカード（狙いがない時の微小な動き）
   eye.nextSac-=dt; if(eye.nextSac<=0 && !eye.hasTarget){eye.tx=(Math.random()*36-18);eye.ty=(Math.random()*16-8);eye.nextSac=900+Math.random()*1400;}
   const stage=$("eyeStage");
+  if(NEW_STYLES.includes(settings.eyeStyle)){
+    const g=stage.querySelector(".gazeAll");
+    if(g){const sc=settings.eyeStyle==="lens"?1:(0.88+Math.max(0.75,Math.min(1.3,eye.dist))*0.14);
+      g.style.transform=`translate(${eye.x}px,${eye.y}px) scale(${sc})`;g.style.transformBox="fill-box";g.style.transformOrigin="center";}
+    const lidNow=Math.max(0.04,eye.lid*(1-eye.squint*0.35));
+    stage.querySelectorAll(".eyeUnit").forEach(el=>{el.style.transform=`scaleY(${eye.happy?0.12:lidNow})`;el.style.transformBox="fill-box";el.style.transformOrigin="center";
+      el.querySelectorAll(".normShape").forEach(n=>n.style.display=eye.happy?"none":"");});
+    stage.querySelectorAll(".happyUnit").forEach(el=>{el.style.display=eye.happy?"":"none";});
+    const ring=stage.querySelector(".irisRing");if(ring){eye.ring=(eye.ring+dt*0.02)%360;ring.setAttribute("transform",`rotate(${eye.ring})`);}
+    eye.raf=requestAnimationFrame(eyeLoop);return;
+  }
   stage.querySelectorAll(".pupil,.iris,.hl").forEach(el=>{const cx=+el.dataset.cx;el.setAttribute("cx",cx+eye.x);el.setAttribute("cy",80+eye.y);});
   stage.querySelectorAll(".lid").forEach(el=>{el.setAttribute("height",String((1-eye.lid)*46));});
   if(settings.eyeStyle==="abstract"){stage.querySelectorAll(".pupil").forEach(el=>{el.setAttribute("opacity",String(0.25+eye.lid*0.75));});}
@@ -339,20 +364,24 @@ async function takeSample(facing){
     if(faces.length){const lm=faces[0];let xs=lm.map(p=>p.x);const w=Math.max(...xs)-Math.min(...xs);
       face={cx:lm[1].x,cy:lm[1].y,w};}
     const poses=(pr.landmarks||[]);
-    let head=null,hip=null,posture="unknown",persons=poses.length,hands=false;
+    let head=null,hip=null,posture="unknown",persons=poses.length,hands=false,wristFace=false,bend=false;
     if(poses.length){
       const p=poses[0];
       const vis=i=>!p[i]||p[i].visibility===undefined||p[i].visibility>0.4;
       if(vis(7)||vis(8))head={x:(p[7].x+p[8].x)/2,y:(p[7].y+p[8].y)/2};
       if(p[23]&&p[24])hip={x:(p[23].x+p[24].x)/2,y:(p[23].y+p[24].y)/2};
       hands=(vis(15)&&p[15].y<0.98)||(vis(16)&&p[16].y<0.98);
+      // 手首が鼻に近い＝口元に手を運んでいる（食事・飲水・歯磨き等の材料）
+      if(p[0]&&(vis(15)||vis(16))){const d=Math.min(Math.hypot(p[15].x-p[0].x,p[15].y-p[0].y),Math.hypot(p[16].x-p[0].x,p[16].y-p[0].y));wristFace=d<0.09;}
+      // 前かがみ（肩が腰より大きく前/下にずれる）＝掃除・片付け・床作業の材料
+      if(p[11]&&p[23]){const torsoAng=Math.atan2(Math.abs(p[23].y-p[11].y),Math.abs(p[23].x-p[11].x))*180/Math.PI;bend=torsoAng<55&&posture!=="lie";}
       posture=classifyPosture(p,face,facing);
     }
     let motion=null;
     if(hip&&prevHip)motion=Math.hypot(hip.x-prevHip.x,hip.y-prevHip.y);
     if(hip)prevHip=hip;
     const present=!!face||!!head;
-    return{ok:true,present,face,head,posture,persons,hip,hands,motion,ms:Math.round(performance.now()-t0)};
+    return{ok:true,present,face,head,posture,persons,hip,hands,wristFace,bend,motion,ms:Math.round(performance.now()-t0)};
   }catch(e){console.warn(e);return{ok:false,reason:String(e&&e.message||e)};}
   finally{camStop(stream);}
 }
@@ -427,13 +456,19 @@ async function scheduleSample(){
   if(s.ok){
     sess.samples.push({t:Date.now(),present:s.present,posture:s.posture});
     const target=s.face?{x:(0.5-s.face.cx)*44,y:(s.face.cy-0.45)*30}:(s.head?{x:(0.5-s.head.x)*44,y:(s.head.y-0.45)*30}:null);
-    if(s.present){sess.absentStreak=0;eye.hasTarget=!!target;if(target){eye.tx=target.x;eye.ty=target.y;}
+    if(s.present){sess.absentStreak=0;eye.hasTarget=!!target;if(target){eye.tx=target.x;eye.ty=target.y;if(Math.abs(target.x)>4)eye.lastDir=Math.sign(target.x);}
       eye.sleepy=Math.max(0,eye.sleepy-0.5);
+      // 距離連動: 近づくと目が少し大きく・遠いと小さく（キャリブレーション比、なければ顔幅0.2を基準）
+      if(s.face)eye.dist=s.face.w/((calibration&&calibration.faceW)||0.2);
+      // 姿勢連動: 猫背のときだけ、叱らずに少し細目（気づきの合図）
+      eye.squint=s.posture==="slouch"||s.posture==="close"?0.55:Math.max(0,eye.squint-0.3);
       if(s.posture==="good")sess.goodStreak++;else sess.goodStreak=0;
       if(sess.goodStreak>=10)sess.interval=Math.max(settings.sampleIntervalSec,15);
       $("focusState").textContent=s.face?"見守り中 👀":"見守り中（姿勢で確認）";
     }else{sess.absentStreak++;sess.goodStreak=0;sess.interval=settings.sampleIntervalSec;
       eye.sleepy=Math.min(1,sess.absentStreak/3);
+      // 探索は「最後に見えた方向」から探す
+      eye.hasTarget=true;eye.tx=eye.lastDir*(14+((sess.absentStreak%3)*7));eye.ty=4;
       $("focusState").textContent=sess.absentStreak>=3?"おやすみ中… 💤":"探してる…";
     }
     const pres=sess.samples.filter(x=>x.present).length;
@@ -454,8 +489,16 @@ function finishFocus(completed){
   pendingSession={id:todayStr().replace(/-/g,"")+"-"+String(Date.now()%100000),
     startedAt:new Date(sess.startedAt).toISOString(),plannedSec:sess.plannedSec,actualSec:actual,completed,
     baseline:sess.baseline,presentRatio:pres===null?null:Math.round(pres*100)/100,postureBreakdown:pb,tag:null,feltWatched:null,feltNoisy:null};
+  if(completed&&!sess.baseline&&NEW_STYLES.includes(settings.eyeStyle)){
+    eye.happy=true;beep();buzz();
+    setTimeout(()=>{cleanupFocus();showResultModal();},950);
+    return;
+  }
   cleanupFocus();
   if(completed){beep();buzz();}
+  showResultModal();
+}
+function showResultModal(){
   $("resultTitle").textContent=completed?"おつかれさま 😊":"中断しました";
   $("resultDetail").textContent=`${Math.floor(actual/60)}分${actual%60}秒`+(pres!==null?` / 在席率 ${Math.round(pres*100)}%（集中度ではありません）`:" / 検出なし");
   selWatched=null;selNoisy=null;selTag=null;
@@ -623,7 +666,7 @@ $("btnZoneClear").addEventListener("click",()=>{zoneDraft=[];zoneRect=null;drawZ
 /* ========= モードB: 生活観察 ========= */
 let obs=null;
 $("btnStartObserve").addEventListener("click",()=>{
-  obs={startedAt:Date.now(),samples:[],timer:null,tick:null,failStreak:0,interval:settings.lifelogIntervalSec};
+  obs={startedAt:Date.now(),samples:[],timer:null,tick:null,failStreak:0,interval:settings.lifelogIntervalSec,burstLeft:0,prevPosture:null};
   show("observe");requestWake();
   obs.tick=setInterval(()=>{const now=new Date();
     $("obsClock").textContent=String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0");
@@ -637,9 +680,12 @@ async function obsSample(){
   if(s.ok){
     obs.failStreak=0;
     const zone=s.present?zoneOf(s.hip):null;
-    obs.samples.push({t:Date.now(),present:s.present,persons:s.persons,zone,posture:s.present?s.posture:"absent",motion:s.motion});
-    $("obsLast").textContent=s.present?`${zone||"その他"}・${{sit:"座位",stand:"立位",lie:"横",unknown:"姿勢不明"}[s.posture]||s.posture}${s.persons>=2?"・複数人":""}`:"不在";
-    $("obsCount").textContent=`サンプル ${obs.samples.length}件 / 間隔 ${obs.interval}秒`;
+    obs.samples.push({t:Date.now(),present:s.present,persons:s.persons,zone,posture:s.present?s.posture:"absent",motion:s.motion,wristFace:!!s.wristFace,bend:!!s.bend,hipY:s.hip?s.hip.y:null});
+    // バースト観察: 動きが大きい/姿勢が変わったら、次の6サンプルだけ5秒間隔に密にして活動分類の材料を取る
+    if(s.present&&((s.motion&&s.motion>0.045)||(obs.prevPosture&&s.posture!==obs.prevPosture)))obs.burstLeft=6;
+    obs.prevPosture=s.posture;
+    $("obsLast").textContent=s.present?`${zone||"その他"}・${{sit:"座位",stand:"立位",lie:"横",unknown:"姿勢不明"}[s.posture]||s.posture}${s.persons>=2?"・複数人":""}${obs.burstLeft>0?"・詳細観察中":""}`:"不在";
+    $("obsCount").textContent=`サンプル ${obs.samples.length}件 / 間隔 ${obs.burstLeft>0?5:obs.interval}秒`;
   }else{
     obs.failStreak++;
     $("obsLast").textContent="判定不能（"+obs.failStreak+"回連続）";
@@ -647,7 +693,33 @@ async function obsSample(){
   }
   // 発熱適応: 推論が重くなったら間隔を伸ばす
   if(s.ms&&s.ms>4000)obs.interval=Math.min(300,obs.interval*2);
-  obs.timer=setTimeout(obsSample,obs.interval*1000);
+  let wait=obs.interval;
+  if(obs.burstLeft>0){wait=5;obs.burstLeft--;}
+  obs.timer=setTimeout(obsSample,wait*1000);
+}
+/* 活動分類 v2: 区間のサンプル群から、特徴量（周期性・手→口・前かがみ・移動）で活動を推定する */
+function classifyActivity(grp,zone,posture,persons){
+  if(persons>=2)return"複数人（本人の活動として数えない）";
+  const n=grp.length;
+  const wrist=grp.filter(s=>s.wristFace).length;
+  const bends=grp.filter(s=>s.bend).length;
+  const motions=grp.map(s=>s.motion||0);const avgMotion=motions.reduce((a,b)=>a+b,0)/Math.max(1,n);
+  let transitions=0;for(let i=1;i<n;i++)if(grp[i].posture!==grp[i-1].posture)transitions++;
+  // 周期性: 腰の高さの上下の向きが何回反転したか（スクワット・腕立て等の反復）
+  let flips=0,prevDir=0;for(let i=1;i<n;i++){if(grp[i].hipY===null||grp[i-1].hipY===null)continue;const d=grp[i].hipY-grp[i-1].hipY;if(Math.abs(d)<0.008)continue;const dir=Math.sign(d);if(prevDir&&dir!==prevDir)flips++;prevDir=dir;}
+  const durMin=n>=2?(grp[n-1].t-grp[0].t)/60000:0;
+  if(flips>=3||(transitions>=3&&avgMotion>0.02))return"運動（推定）";
+  if(posture==="sit"&&wrist>=2)return"食事・飲水（推定）";
+  if(posture==="stand"&&wrist>=3)return"洗面・歯磨き等（推定）";
+  if(posture==="stand"&&bends>=2&&avgMotion>0.015)return"掃除・片付け（推定）";
+  if(posture==="stand"&&zone&&/キッチン|台所/.test(zone))return"料理・家事（推定）";
+  if(posture==="stand"&&avgMotion>0.03)return"家事・移動作業（推定）";
+  if(posture==="lie"&&durMin>=15)return"休息・睡眠（推定）";
+  if(posture==="lie")return"休息（推定）";
+  if(posture==="sit"&&avgMotion<0.012&&durMin>=10)return zone?`${zone}で作業・視聴（推定）`:"作業・視聴（推定）";
+  if(posture==="sit")return zone?`${zone}で座位（推定）`:"座位（推定）";
+  if(posture==="stand")return zone?`${zone}で立位（推定）`:"立位（推定）";
+  return zone?`${zone}に在室（推定）`:"在室（詳細不明）";
 }
 function segmentize(samples){
   if(!samples.length)return[];
@@ -671,12 +743,7 @@ function segmentize(samples){
       let zone=null,posture=null,activity,persons=grp[0].persons>=2?2:(grp[0].present?1:0);
       if(k==="absent"){activity="不在";}
       else{const [z,p]=k.split("|");zone=z;posture=p;
-        if(persons>=2)activity="複数人（本人の活動として数えない）";
-        else if(z==="その他")activity="在室（詳細不明）";
-        else if(p==="sit")activity=`${z}で作業（推定）`;
-        else if(p==="stand")activity=`${z}で立位（推定）`;
-        else if(p==="lie")activity=`${z}で休息（推定）`;
-        else activity=`${z}に在室（推定）`;}
+        activity=classifyActivity(grp,zone==="その他"?null:zone,p,persons);}
       const conf=grp.length>=5?"high":(grp.length>=2?"mid":"low");
       segs.push({from:hhmm(from),to:hhmm(to),zone,posture:posture==="absent"?null:posture,activity,confidence:conf,persons});
       start=i;
