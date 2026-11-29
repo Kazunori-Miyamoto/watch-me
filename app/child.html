@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>子どもみまもり — watch-me応用</title>
+<style>
+:root{--bg:#101014;--card:#17171d;--txt:#f2f2f5;--sub:#a7a7b5;--acc:#ffb84d;--acc2:#6ee7a0;--danger:#ff6b6b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);font-family:-apple-system,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif}
+button{font:inherit;color:inherit;background:#1e1e26;border:none;border-radius:12px;padding:12px 16px;cursor:pointer;touch-action:manipulation}
+button.primary{background:var(--acc);color:#221a08;font-weight:700}
+button.big{width:100%;padding:18px;font-size:1.15rem;border-radius:16px}
+button.danger{background:var(--danger);color:#2a0808;font-weight:700}
+button:disabled{opacity:.45}
+select,input[type=text]{background:#1e1e26;color:var(--txt);border:none;border-radius:8px;padding:8px}
+.privacy{position:sticky;top:0;z-index:5;background:rgba(16,16,20,.92);font-size:.75rem;color:var(--sub);padding:8px 16px}
+.view{display:none;max-width:640px;margin:0 auto;padding:16px}
+.view.active{display:block}
+.card{background:var(--card);border:none;border-radius:16px;padding:16px;margin:12px 0}
+.sub{color:var(--sub)} .small{font-size:.8rem;color:var(--sub)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.toggle{display:flex;justify-content:space-between;align-items:center;padding:10px 0;gap:10px}
+.statusBig{font-size:1.5rem;font-weight:700;line-height:1.5}
+.mmEyes{display:flex;align-items:center;justify-content:center;padding:6px 0 0}
+.mmEyes svg{width:min(78vw,380px);height:auto;display:block}
+.mmEyes.alertEyes svg{filter:drop-shadow(0 0 14px rgba(255,107,107,.8))}
+.alert{display:none;background:var(--danger);color:#2a0808;border-radius:14px;padding:14px 16px;font-weight:700;margin:12px 0}
+.alert.show{display:block}
+.seg{display:flex;gap:10px;padding:8px 0;font-size:.9rem}
+.seg time{color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap}
+#zoneWrap{position:relative;width:100%;max-width:560px;margin:0 auto}
+#zoneCanvas{width:100%;display:block;border-radius:12px;background:#000}
+video{position:fixed;width:2px;height:2px;opacity:.01;left:0;bottom:0}
+canvas.mini{position:fixed;width:2px;height:2px;opacity:.01;left:4px;bottom:0}
+h1{font-size:1.3rem} h2{font-size:1.05rem;margin:.4em 0}
+</style>
+</head>
+<body>
+<div class="privacy">🔒 みまもり: 映像は端末内だけ・保存しません。残るのは「在室/姿勢/動き」の分類と時刻だけです</div>
+
+<section id="view-home" class="view active">
+  <div class="mmEyes" id="mmMascot"></div>
+  <h1 style="text-align:center">子どもみまもり 🧒</h1>
+  <p class="sub">子ども専用。スマホを部屋の隅に置いて、子どもの様子を分類だけに畳んで記録します。見守り担当は帽子の目玉です。</p>
+  <div class="card">
+    <h2>検知のしかた（正直な限界つき）</h2>
+    <p class="small">👦 姿勢モデル（高精度のfull版）で「在室 / 立つ・座る・横になる / 居場所（ゾーン） / 動き」を判定。転倒の<b>疑い</b>（急に横になって静止）も拾いますが、医療・安全を保証するものではありません。<br>調査で分かったこと: 乳児（0〜1歳）は体型比が大人と大きく違い、汎用姿勢モデルの精度が落ちることが論文で実測されています。子ども専用モデル（SyRIP / InfantNet等）は研究用しかなく、Webで使える形は存在しません。幼児以降の粗い分類なら実用範囲です。</p>
+  </div>
+  <div class="card">
+    <h2>設定</h2>
+        <div class="toggle"><span>サンプリング間隔</span>
+      <select id="selInterval"><option value="5">5秒</option><option value="10" selected>10秒</option><option value="30">30秒</option><option value="60">60秒</option></select></div>
+    <div class="toggle"><span>転倒の疑いで知らせる（子ども）</span><input type="checkbox" id="alFall" checked></div>
+    <div class="toggle"><span>長時間静止で知らせる（子ども・30分）</span><input type="checkbox" id="alStill"></div>
+        <div class="toggle"><span>アラート音</span><input type="checkbox" id="alSound" checked></div>
+    <p class="small">アラートはこのページを開いている間だけ、その場で表示＋音で知らせます（ページを閉じると監視も止まるのがWeb版の制約）。給電しながら使ってください。</p>
+  </div>
+  <button class="big primary" id="btnStart">▶ 見守りを開始</button>
+  <div class="row" style="margin-top:10px">
+    <button id="btnZones" style="flex:1">🗺 ゾーン設定（場所の名前）</button>
+    <button id="btnExport" style="flex:1">⬇ 記録を書き出す</button>
+  </div>
+  <p class="small">ゾーン（任意）: 「ソファ」「玄関」などを画面に描くと、ペットの動きと子どもの居場所を場所つきで記録できます。未設定なら画面全体で判定します。</p>
+  <div class="card"><h2>📅 今日のタイムライン</h2><div id="timeline"><p class="sub">まだ記録がありません</p></div></div>
+  <p class="small"><a href="mimamori.html" style="color:var(--acc2)">← みまもり入口へ戻る</a>　<a href="index.html" style="color:var(--acc2)">watch-me 本体へ</a></p>
+</section>
+
+<section id="view-watch" class="view">
+  <div class="alert" id="alertBox"></div>
+  <div class="mmEyes" id="mmEyes"></div>
+  <div class="card" style="text-align:center">
+    <div class="small">見守り中… <span id="watchClock"></span>（次回チェック <span id="nextIn">-</span>）</div>
+    <div id="statChild" class="statusBig">👦 -</div>
+    <div class="small" id="statDetail"></div>
+  </div>
+  <button class="big danger" id="btnStop">■ 見守りを止める</button>
+  <div class="card"><h2>タイムライン</h2><div id="timelineLive"></div></div>
+</section>
+
+<section id="view-zones" class="view">
+  <h1>🗺 ゾーン設定</h1>
+  <p class="sub">カメラ映像の上で、場所を指で囲って名前を付けます（最大6つ）。映像はこの場かぎりで保存されません。</p>
+  <div id="zoneWrap"><canvas id="zoneCanvas" width="640" height="480"></canvas></div>
+  <div class="row" style="margin-top:10px">
+    <input type="text" id="zoneName" placeholder="場所の名前（例: ソファ）" style="flex:1">
+    <button id="btnCamZone">📷 映像を映す</button>
+  </div>
+  <div id="zoneList" style="margin-top:10px"></div>
+  <button class="big primary" id="btnZoneDone" style="margin-top:12px">✓ 完了して戻る</button>
+</section>
+
+<video id="workVideo" playsinline muted></video>
+<canvas class="mini" id="diffCanvas" width="160" height="120"></canvas>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const PAGE="wm_child";
+const LS={zones:PAGE+"_zones",log:PAGE+"_log"};
+const load=(k,f)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):f;}catch(e){return f;}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
+const pad=n=>String(n).padStart(2,"0");
+const todayKey=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());};
+const hm=ts=>{const d=new Date(ts);return pad(d.getHours())+":"+pad(d.getMinutes());};
+let zones=load(LS.zones,null)||load("wm_mm_zones",[]);
+function show(name){document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));$("view-"+name).classList.add("active");window.scrollTo(0,0);
+  document.querySelector(".privacy").style.display=(name==="watch")?"none":"";}
+/* ---------- カメラ ---------- */
+let stream=null,poseLM=null,visionMod=null,modelReady=false,objDet=null,petModelState="idle";
+const video=$("workVideo");
+async function camStart(){
+  if(stream&&video.srcObject&&video.readyState>=2)return true;
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment",width:{ideal:640},height:{ideal:480}},audio:false});}catch(e){return false;}
+  video.srcObject=stream;
+  try{await video.play();}catch(e){}
+  await new Promise(r=>setTimeout(r,700));
+  return video.readyState>=2;
+}
+function camStop(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;}}
+let visionSet=null;
+async function getVision(){
+  if(visionSet)return visionSet;
+  visionMod=await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs");
+  visionSet=await visionMod.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+  return visionSet;
+}
+async function loadModels(){
+  if(modelReady)return true;
+  try{
+    const vision=await getVision();
+    poseLM=await visionMod.PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task",delegate:"GPU"},runningMode:"IMAGE",numPoses:2});
+    modelReady=true;return true;
+  }catch(e){console.warn(e);return false;}
+}
+async function loadPetDetector(){
+  if(objDet)return true; if(petModelState==="fail")return false;
+  try{
+    const vision=await getVision();
+    objDet=await visionMod.ObjectDetector.createFromOptions(vision,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite",delegate:"GPU"},runningMode:"IMAGE",maxResults:6,scoreThreshold:0.35});
+    petModelState="ok";return true;
+  }catch(e){console.warn(e);petModelState="fail";return false;}
+}
+function classifyPet(){
+  if(!objDet)return null;
+  let res=null;try{res=objDet.detect(video);}catch(e){}
+  if(!res||!res.detections)return null;
+  let best=null;
+  for(const d of res.detections){
+    const c=d.categories&&d.categories[0];
+    if(!c||(c.categoryName!=="dog"&&c.categoryName!=="cat"))continue;
+    if(!best||c.score>best.score)best={score:c.score,kind:c.categoryName,bb:d.boundingBox};
+  }
+  if(!best||!best.bb)return null;
+  const vw=video.videoWidth||640,vh=video.videoHeight||480;
+  const cx=(best.bb.originX+best.bb.width/2)/vw, cy=(best.bb.originY+best.bb.height/2)/vh;
+  let zone=null;for(const z of zones){if(cx>=z.x0&&cx<=z.x1&&cy>=z.y0&&cy<=z.y1){zone=z.name;break;}}
+  return{kind:best.kind,score:best.score,cx,cy,zone};
+}
+/* ---------- 動き検知（ペット用） ---------- */
+const dctx=$("diffCanvas").getContext("2d",{willReadFrequently:true});
+let prevGray=null;
+function motionLevels(){
+  const W=160,H=120;
+  try{dctx.drawImage(video,0,0,W,H);}catch(e){return null;}
+  let img;try{img=dctx.getImageData(0,0,W,H).data;}catch(e){return null;}
+  const gray=new Float32Array(W*H);
+  for(let i=0;i<W*H;i++){gray[i]=(img[i*4]+img[i*4+1]+img[i*4+2])/3;}
+  if(!prevGray){prevGray=gray;return{zones:{},global:0};}
+  const acc={};let gSum=0;
+  zones.forEach(z=>acc[z.name]=0);
+  const counts={};zones.forEach(z=>counts[z.name]=0);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const i=y*W+x;const d=Math.abs(gray[i]-prevGray[i]);gSum+=d;
+    for(const z of zones){
+      if(x/W>=z.x0&&x/W<=z.x1&&y/H>=z.y0&&y/H<=z.y1){acc[z.name]+=d;counts[z.name]++;break;}
+    }
+  }
+  prevGray=gray;
+  const out={};for(const n in acc)out[n]=counts[n]?acc[n]/counts[n]:0;
+  return{zones:out,global:gSum/(W*H)};
+}
+/* ---------- 子どもの姿勢 ---------- */
+function classifyChild(){
+  if(!poseLM)return null;
+  let res=null;try{res=poseLM.detect(video);}catch(e){}
+  if(!res||!res.landmarks||!res.landmarks.length)return{present:false};
+  const lm=res.landmarks[0];
+  const vis=i=>lm[i]&&(lm[i].visibility===undefined||lm[i].visibility>0.4);
+  if(!vis(0)||!vis(23)||!vis(24))return{present:false};
+  const nose=lm[0],sh={x:(lm[11].x+lm[12].x)/2,y:(lm[11].y+lm[12].y)/2},hip={x:(lm[23].x+lm[24].x)/2,y:(lm[23].y+lm[24].y)/2};
+  const dx=Math.abs(hip.x-sh.x),dy=Math.abs(hip.y-sh.y);
+  let posture="不明";
+  if(dx>dy*1.15)posture="横になっている";
+  else if(hip.y<0.68)posture="立っている";
+  else posture="座っている";
+  let zone=null,best=0;
+  for(const z of zones){if(hip.x>=z.x0&&hip.x<=z.x1&&hip.y>=z.y0&&hip.y<=z.y1){zone=z.name;break;}}
+  return{present:true,posture,hipY:hip.y,hipX:hip.x,noseY:nose.y,zone};
+}
+/* ---------- 帽子の目玉（watch-meのCと共通デザイン） ---------- */
+const mmGaze={tx:0,ty:0,x:0,y:0,happyUntil:0};
+function mmEyeSVG(){
+  const unit=(cx)=>'<g class="mmUnit"><rect class="mmEyeRect" x="'+(cx-22)+'" y="86" width="44" height="62" rx="15" fill="#39ff6a"/><circle cx="'+(cx-7)+'" cy="103" r="5.5" fill="#baffd2" opacity=".85"/></g>';
+  return '<svg viewBox="0 0 300 190"><g class="mmHat"><circle cx="150" cy="14" r="8" fill="#e89b3c"/><path d="M74,46 Q150,-16 226,46 L226,56 Q150,22 74,56 Z" fill="#ffb84d"/><rect x="52" y="48" width="196" height="12" rx="6" fill="#e89b3c"/></g><g class="mmGazeG">'+unit(105)+unit(195)+"</g></svg>";
+}
+$("mmMascot").innerHTML=mmEyeSVG();
+$("mmEyes").innerHTML=mmEyeSVG();
+(function mmLoop(){
+  const now=performance.now();
+  const blink=(now%3400)<110;
+  const happy=now<mmGaze.happyUntil;
+  mmGaze.x+=(mmGaze.tx-mmGaze.x)*0.08; mmGaze.y+=(mmGaze.ty-mmGaze.y)*0.08;
+  document.querySelectorAll(".mmGazeG").forEach(g=>{g.style.transform="translate("+mmGaze.x.toFixed(1)+"px,"+mmGaze.y.toFixed(1)+"px)";});
+  document.querySelectorAll(".mmUnit").forEach(u=>{u.style.transformBox="fill-box";u.style.transformOrigin="center";u.style.transform="scaleY("+(blink||happy?0.12:1)+")";});
+  if(!happy&&Math.random()<0.004){mmGaze.tx=(Math.random()*44-22);mmGaze.ty=(Math.random()*14-7);}
+  requestAnimationFrame(mmLoop);
+})();
+/* ---------- 見守りループ ---------- */
+let W=null;
+function beep(freq,dur,delay){
+  try{const ctx=beep.ctx||(beep.ctx=new(window.AudioContext||window.webkitAudioContext)());
+    const o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";o.frequency.value=freq||880;o.connect(g);g.connect(ctx.destination);
+    const t=ctx.currentTime+(delay||0);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.2,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+(dur||.18));
+    o.start(t);o.stop(t+(dur||.18)+.03);}catch(e){}
+}
+function alertFire(kind,msg){
+  const box=$("alertBox");box.textContent="⚠ "+msg;box.classList.add("show");
+  $("mmEyes").classList.add("alertEyes");
+  document.querySelectorAll(".mmEyeRect").forEach(r=>r.setAttribute("fill","#ff6b6b"));
+  if($("alSound").checked){beep(880,.2,0);beep(880,.2,.3);beep(1174,.3,.6);}
+  pushEvent("⚠ "+kind,msg);
+  clearTimeout(alertFire.t);alertFire.t=setTimeout(()=>{box.classList.remove("show");$("mmEyes").classList.remove("alertEyes");document.querySelectorAll(".mmEyeRect").forEach(r=>r.setAttribute("fill","#39ff6a"));},30000);
+}
+function getLog(){return load(LS.log,{});}
+function pushSegment(subject,label,detail){
+  const log=getLog();const day=todayKey();log[day]=log[day]||[];
+  const arr=log[day];const last=arr[arr.length-1];const now=Date.now();
+  if(last&&last.subject===subject&&last.label===label&&!last.closed){last.to=now;last.detail=detail||last.detail;}
+  else arr.push({subject,label,detail:detail||"",from:now,to:now});
+  save(LS.log,log);renderTimelines();
+}
+function pushEvent(kind,msg){
+  const log=getLog();const day=todayKey();log[day]=log[day]||[];
+  log[day].push({subject:"event",label:kind,detail:msg,from:Date.now(),to:Date.now(),closed:true});
+  save(LS.log,log);renderTimelines();
+}
+function renderTimelines(){
+  const log=getLog();const arr=(log[todayKey()]||[]).slice(-40).reverse();
+  const html=arr.length?arr.map(s=>{
+    const icon=s.subject==="child"?"👦":s.subject==="pet"?"🐕":"⚠";
+    return '<div class="seg"><time>'+hm(s.from)+"〜"+hm(s.to)+'</time><span>'+icon+" <b>"+s.label+"</b>"+(s.detail?' <span class="small">'+s.detail+"</span>":"")+"</span></div>";
+  }).join(""):'<p class="sub">まだ記録がありません</p>';
+  $("timeline").innerHTML=html;$("timelineLive").innerHTML=html;
+}
+async function takeSample(){
+  if(!W||W.stopped)return;
+  const ok=await camStart();
+  if(!ok){$("statDetail").textContent="カメラを起動できませんでした";scheduleNext();return;}
+  const useChild=true,usePet=false;
+  let child=null,mot=null,pet=null;
+  if(useChild&&modelReady)child=classifyChild();
+  if(usePet){pet=classifyPet();mot=motionLevels();}
+  if(!W.keepTrack)camStop();
+  const now=Date.now();
+  /* 子ども */
+  if(useChild){
+    if(child&&child.present){
+      const label=child.posture+(child.zone?"（"+child.zone+"）":"");
+      pushSegment("child",label,"");
+      $("statChild").textContent="👦 "+label;
+      const moved=W.lastHip&&Math.abs(child.hipY-W.lastHip)>0.03;
+      if(moved)W.lastMoveAt=now;
+      W.lastHip=child.hipY;
+      if(W.prevPosture&&W.prevPosture!=="横になっている"&&child.posture==="横になっている"&&$("alFall").checked){
+        W.fallCand={at:now};
+      }
+      if(W.fallCand&&child.posture==="横になっている"&&now-W.fallCand.at>=20000&&!moved&&!W.fallAlerted){
+        alertFire("転倒の疑い","子どもが横になったまま動いていません。様子を見てください");W.fallAlerted=true;
+      }
+      if(child.posture!=="横になっている"){W.fallCand=null;W.fallAlerted=false;}
+      W.prevPosture=child.posture;W.childAbsent=false;
+    }else{
+      pushSegment("child","不在（画角外）","");
+      $("statChild").textContent="👦 不在（画角外）";
+      W.prevPosture=null;W.childAbsent=true;
+    }
+    if($("alStill").checked&&W.lastMoveAt&&now-W.lastMoveAt>30*60*1000&&!W.stillAlerted){
+      alertFire("長時間静止","子どもが30分ほど動いていません");W.stillAlerted=true;
+    }
+    if(W.lastMoveAt&&now-W.lastMoveAt<30*60*1000)W.stillAlerted=false;
+  }
+  /* ペット（犬猫の検知＋動き） */
+  if(usePet&&mot){
+    const TH=6;
+    let top=null,topV=0;
+    for(const n in mot.zones){if(mot.zones[n]>topV){topV=mot.zones[n];top=n;}}
+    const activeZone=topV>TH?top:null;
+    const activeGlobal=mot.global>TH;
+    const isActive=!!(activeZone||activeGlobal);
+    const icon=pet&&pet.kind==="cat"?"🐈":"🐕";
+    if(pet){
+      const where=pet.zone||activeZone||"画面内";
+      if(isActive){pushSegment("pet","いる・動いている",where);$("statPet").textContent=icon+" いる・動いている（"+where+"）";mmGaze.happyUntil=performance.now()+600;}
+      else{pushSegment("pet","いる・静か",where);$("statPet").textContent=icon+" いる・静か（"+where+"）";}
+      mmGaze.tx=(pet.cx-0.5)*54;mmGaze.ty=(pet.cy-0.45)*22;
+    }else if(isActive){
+      pushSegment("pet","動きあり（犬猫かは不明）",activeZone||"画面全体");
+      $("statPet").textContent="🐕 動きあり（犬猫かは不明）";
+    }else{
+      pushSegment("pet","静か（寝ている/画角外）","");
+      $("statPet").textContent="🐕 静か（寝ている・画角外のどちらか）";
+    }
+    if($("alPetMove").checked&&isActive&&!W.petActive){alertFire("ペットの動き","ペットが動き始めました"+(activeZone?"（"+activeZone+"）":""));}
+    W.petActive=isActive;
+    $("statDetail").textContent="動き量: 全体 "+mot.global.toFixed(1)+(top?" / 最大 "+top+" "+topV.toFixed(1):"")+(petModelState==="fail"?" / 犬猫の検知モデルは読み込めず動き検知のみ":"");
+  }
+  if(child&&child.present){mmGaze.tx=(child.hipX-0.5)*54;}
+  $("watchClock").textContent=hm(now);
+  scheduleNext();
+}
+function scheduleNext(){
+  if(!W||W.stopped)return;
+  const iv=parseInt($("selInterval").value,10)||10;
+  let remain=iv;
+  $("nextIn").textContent=remain+"秒後";
+  clearInterval(W.countId);
+  W.countId=setInterval(()=>{remain--;if(remain<=0){clearInterval(W.countId);takeSample();}else $("nextIn").textContent=remain+"秒後";},1000);
+}
+$("btnStart").addEventListener("click",async()=>{
+  $("btnStart").disabled=true;$("btnStart").textContent="準備中…（モデル読み込み）";
+  const okCam=await camStart();
+  if(!okCam){alert("カメラを使えませんでした。ブラウザの許可を確認してください。");$("btnStart").disabled=false;$("btnStart").textContent="▶ 見守りを開始";return;}
+  await loadModels();
+  W={stopped:false,keepTrack:false,lastHip:null,lastMoveAt:Date.now(),prevPosture:null,fallCand:null,fallAlerted:false,stillAlerted:false,petActive:false,countId:null};
+  prevGray=null;
+  show("watch");renderTimelines();
+  $("btnStart").disabled=false;$("btnStart").textContent="▶ 見守りを開始";
+  takeSample();
+});
+$("btnStop").addEventListener("click",()=>{
+  if(W){W.stopped=true;clearInterval(W.countId);}
+  camStop();show("home");renderTimelines();
+});
+/* ---------- ゾーン編集 ---------- */
+let zoneVideoOn=false,dragS=null;
+const zc=$("zoneCanvas"),zctx=zc.getContext("2d");
+function drawZones(){
+  zctx.fillStyle="#222";if(!zoneVideoOn)zctx.fillRect(0,0,640,480);
+  zones.forEach((z,i)=>{zctx.strokeStyle="#ffb84d";zctx.lineWidth=3;zctx.strokeRect(z.x0*640,z.y0*480,(z.x1-z.x0)*640,(z.y1-z.y0)*480);
+    zctx.fillStyle="#ffb84d";zctx.font="20px sans-serif";zctx.fillText(z.name,z.x0*640+6,z.y0*480+24);});
+  $("zoneList").innerHTML=zones.map((z,i)=>'<div class="row" style="justify-content:space-between;padding:6px 0"><span>🗺 '+z.name+'</span><button data-del="'+i+'">削除</button></div>').join("")||'<p class="sub">まだゾーンがありません</p>';
+  document.querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",()=>{zones.splice(parseInt(b.dataset.del,10),1);save(LS.zones,zones);drawZones();}));
+}
+$("btnZones").addEventListener("click",()=>{show("zones");drawZones();});
+$("btnCamZone").addEventListener("click",async()=>{
+  const ok=await camStart();if(!ok){alert("カメラを使えませんでした");return;}
+  zoneVideoOn=true;
+  const loop=()=>{if(!zoneVideoOn)return;try{zctx.drawImage(video,0,0,640,480);}catch(e){}zones.forEach(z=>{zctx.strokeStyle="#ffb84d";zctx.lineWidth=3;zctx.strokeRect(z.x0*640,z.y0*480,(z.x1-z.x0)*640,(z.y1-z.y0)*480);zctx.fillStyle="#ffb84d";zctx.font="20px sans-serif";zctx.fillText(z.name,z.x0*640+6,z.y0*480+24);});requestAnimationFrame(loop);};
+  loop();
+});
+function zpos(e){const r=zc.getBoundingClientRect();const t=e.touches?e.touches[0]:e;return{x:(t.clientX-r.left)/r.width,y:(t.clientY-r.top)/r.height};}
+zc.addEventListener("pointerdown",e=>{dragS=zpos(e);});
+zc.addEventListener("pointerup",e=>{
+  if(!dragS)return;const p=zpos(e);
+  const z={x0:Math.min(dragS.x,p.x),y0:Math.min(dragS.y,p.y),x1:Math.max(dragS.x,p.x),y1:Math.max(dragS.y,p.y)};
+  dragS=null;
+  if(z.x1-z.x0<0.05||z.y1-z.y0<0.05)return;
+  if(zones.length>=6){alert("ゾーンは最大6つまでです");return;}
+  z.name=($("zoneName").value||"").trim()||("ゾーン"+(zones.length+1));
+  zones.push(z);save(LS.zones,zones);drawZones();
+});
+$("btnZoneDone").addEventListener("click",()=>{zoneVideoOn=false;camStop();show("home");});
+/* ---------- 書き出し ---------- */
+$("btnExport").addEventListener("click",()=>{
+  const data={exportedAt:new Date().toISOString(),zones,log:getLog()};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="child-export-"+todayKey()+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+});
+renderTimelines();
+</script>
+</body>
+</html>
